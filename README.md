@@ -31,7 +31,7 @@ Every OS has its own branch and its own release. Pick yours on the [Releases pag
 | **macOS** 10.13+ (Intel and Apple Silicon) | `v2.0.0-macos` | `.dmg`, `.zip` (universal app) |
 | **Linux** (Arch, CachyOS, Ubuntu, Mint, Debian, Fedora, openSUSE, Void, …) x86_64 and aarch64 | `v2.0.0-linux` | `.deb`, `.rpm`, `.pkg.tar.zst`, `.AppImage`, `.tar.gz` |
 
-Each release also contains the source archive and a `SHA256SUMS-*.txt` file.
+Each release also contains the source archive and a `SHA256SUMS-*.txt` file. For comparison, the Windows installer shrank from 34 MB to about 5 MB and the Linux `.deb` from 69 MB to about 4 MB.
 
 ## Features
 
