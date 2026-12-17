@@ -5,3 +5,6 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    ignore:
+      # The toolchain is pinned by its version number (1.77.2 for Windows 7 support); it is not a normal action version.
+      - dependency-name: dtolnay/rust-toolchain

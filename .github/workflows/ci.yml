@@ -18,7 +18,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.77.2
       - uses: Swatinem/rust-cache@v2
       - name: Unit tests
-        run: cargo test --locked -p archcore -- --test-threads=1
+        run: |
+          set +e
+          cargo test --locked -p archcore -- --test-threads=1 2>&1 | tee test.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            grep -E "panicked|FAILED|failed|error(\[|:)|assert" test.log | head -20 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
+          fi
+          exit "$status"
       - name: End-to-end test against the mock servers
         run: |
           python3 tools/mockserver.py 18765 &
