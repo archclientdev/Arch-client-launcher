@@ -59,7 +59,7 @@ jobs:
       - name: Tooling
         run: pacman -Syu --noconfirm base-devel git
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: bins-x86_64, path: pkg }
       - name: makepkg
         run: |
@@ -79,7 +79,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { path: assets, pattern: "linux-*", merge-multiple: true }
       - name: Source archive, checksums and notes
         run: |
