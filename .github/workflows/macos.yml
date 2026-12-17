@@ -44,21 +44,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: assets, name: macos }
+        with: { path: release-files, name: macos }
       - name: Source archive, checksums and notes
         run: |
           VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          git archive --format=zip --prefix="ArchClient-source-v$VERSION/" -o "assets/ArchClient-source-v$VERSION.zip" HEAD
-          (cd assets && sha256sum * | grep -v SHA256SUMS > SHA256SUMS-macos.txt)
+          git archive --format=zip --prefix="ArchClient-source-v$VERSION/" -o "release-files/ArchClient-source-v$VERSION.zip" HEAD
+          (cd release-files && sha256sum * | grep -v SHA256SUMS > SHA256SUMS-macos.txt)
           sed "s/{{VERSION}}/$VERSION/g" .github/release-notes/macos.md > notes.md
-          ls -la assets
+          ls -la release-files
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}-macos
           name: Arch Client Launcher v${{ env.VERSION }} for macOS
           body_path: notes.md
           target_commitish: ${{ github.sha }}
-          files: assets/*
+          files: release-files/*
           fail_on_unmatched_files: true
           generate_release_notes: false
