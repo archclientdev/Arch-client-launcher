@@ -53,7 +53,7 @@ jobs:
           (cd assets && sha256sum * | grep -v SHA256SUMS > SHA256SUMS-macos.txt)
           sed "s/{{VERSION}}/$VERSION/g" .github/release-notes/macos.md > notes.md
           ls -la assets
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ env.VERSION }}-macos
           name: Arch Client Launcher v${{ env.VERSION }} for macOS

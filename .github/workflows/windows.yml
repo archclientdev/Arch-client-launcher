@@ -82,7 +82,7 @@ jobs:
           (cd assets && sha256sum * | grep -v SHA256SUMS > SHA256SUMS-windows.txt)
           sed "s/{{VERSION}}/$VERSION/g" .github/release-notes/windows.md > notes.md
           ls -la assets
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ env.VERSION }}-windows
           name: Arch Client Launcher v${{ env.VERSION }} for Windows
