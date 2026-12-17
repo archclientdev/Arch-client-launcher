@@ -24,7 +24,7 @@ jobs:
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.77.2
+      - uses: dtolnay/rust-toolchain@1.120.0
         with: { targets: "x86_64-apple-darwin,aarch64-apple-darwin" }
       - uses: Swatinem/rust-cache@v2
       - name: Build, bundle, sign (ad-hoc) and create dmg/zip
