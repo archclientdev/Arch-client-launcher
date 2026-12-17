@@ -41,8 +41,11 @@ jobs:
       - name: Self-test
         shell: pwsh
         run: |
-          & "target/${{ matrix.target }}/release/arch-client.exe" --selftest
-          if ($LASTEXITCODE -ne 0) { throw 'selftest failed' }
+          $out = (& "target/${{ matrix.target }}/release/arch-client.exe" --selftest 2>&1 | Out-String)
+          $code = $LASTEXITCODE
+          Write-Host $out
+          foreach ($l in ($out -split "`n")) { if ($l -match '^FAIL') { Write-Host "::error::$($l.Trim())" } }
+          if ($code -ne 0) { throw "selftest failed (exit code $code)" }
           & "target/${{ matrix.target }}/release/arch-browser.exe" --version
       - name: Package (zip + installer)
         shell: pwsh
