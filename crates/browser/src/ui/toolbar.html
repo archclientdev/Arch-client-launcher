@@ -1,0 +1,73 @@
+<!doctype html><meta charset="utf-8"><title>toolbar</title>
+<style>/*STYLE*/
+body{background:linear-gradient(#161a21,#12151a)}
+#tabs{display:flex;align-items:flex-end;gap:4px;height:40px;padding:6px 8px 0}
+.tab{position:relative;flex:1 1 0;min-width:44px;max-width:230px;height:34px;border-radius:10px 10px 0 0;display:flex;align-items:center;gap:8px;padding:0 8px 0 11px;color:var(--muted);background:transparent;transition:background .12s,color .12s;overflow:hidden}
+.tab:hover{background:rgba(255,255,255,.05);color:var(--text)}
+.tab.act{background:#1c2027;color:var(--text);box-shadow:inset 0 2px 0 var(--accent)}
+.tab .fav{width:16px;height:16px;border-radius:4px;flex:none;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:10px;font-weight:600;color:var(--muted);overflow:hidden}
+.tab .fav img{width:16px;height:16px}
+.tab .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+.tab .x{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;flex:none;opacity:0}.tab:hover .x,.tab.act .x{opacity:.8}.tab .x:hover{background:rgba(255,255,255,.12);opacity:1}
+.tab .x svg{width:13px;height:13px}
+.tab.load .fav{animation:sp 1s linear infinite;border:2px solid transparent;border-top-color:var(--accent);background:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+#bar{display:flex;align-items:center;gap:2px;height:44px;padding:0 8px;background:#1c2027;border-bottom:1px solid var(--line)}
+#addr{flex:1;min-width:80px;height:34px;margin:0 6px;border-radius:17px;background:rgba(255,255,255,.06);border:1px solid transparent;display:flex;align-items:center;padding:0 6px 0 12px;gap:8px;transition:border-color .12s,background .12s}
+#addr:focus-within{border-color:var(--accent);background:rgba(255,255,255,.09)}
+#addr input{flex:1;background:none;border:0;min-width:0;font-size:13.5px}
+#lock{display:grid;place-items:center;color:var(--ok);flex:none}#lock.bad{color:var(--warn)}#lock.int{color:var(--muted)}
+#zoom{font-size:11.5px;color:var(--muted);padding:0 6px;cursor:pointer;display:none}
+#find{display:none;align-items:center;gap:6px;height:40px;padding:0 12px;background:#1c2027;border-bottom:1px solid var(--line)}
+#find input{width:260px;height:30px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);padding:0 10px}
+#banner{display:none;align-items:center;gap:10px;height:40px;padding:0 14px;background:rgba(216,165,75,.14);border-bottom:1px solid rgba(216,165,75,.35);font-size:13px}
+#banner b{font-weight:600}#banner .sp{flex:1}.btn{height:28px;padding:0 12px;border-radius:8px;background:rgba(255,255,255,.1)}.btn:hover{background:rgba(255,255,255,.16)}.btn.p{background:var(--accent);color:#0b0d11;font-weight:600}
+.sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+</style>
+<div id="tabs"></div>
+<div id="bar">
+ <button class="ib" id="back"></button><button class="ib" id="fwd"></button><button class="ib" id="reload"></button><button class="ib" id="home"></button>
+ <div id="addr"><span id="lock"></span><input id="url" spellcheck="false" autocomplete="off"><span id="zoom"></span><button class="ib" id="star" style="width:28px;height:28px"></button></div>
+ <button class="ib" id="bFind"></button><button class="ib" id="bPrint"></button><button class="ib" id="bDev"></button><span class="sep"></span>
+ <button class="ib" id="bBm"></button><button class="ib" id="bHist"></button><button class="ib" id="bDl"></button><button class="ib" id="bSet"></button><button class="ib" id="bPriv"></button>
+</div>
+<div id="find"><input id="fq" spellcheck="false"><button class="ib" id="fPrev"></button><button class="ib" id="fNext"></button><button class="ib" id="fClose"></button></div>
+<div id="banner"><span id="bmsg"></span><span class="sp"></span><button class="btn p" id="bAllow"></button><button class="btn" id="bNo"></button></div>
+<script>/*ICONS*/</script>
+<script>
+const L=/*LANG*/;const S={en:{newtab:"New tab",ph:"Search or enter address",back:"Back",fwd:"Forward",reload:"Reload",stop:"Stop",home:"Home",star:"Bookmark this page",find:"Find in page",print:"Print",dev:"Developer tools",bm:"Bookmarks",hist:"History",dl:"Downloads",set:"Settings",priv:"New private window",secure:"Connection is encrypted",insecure:"Connection is not secure",internal:"Arch Browser page",close:"Close tab",fph:"Find in page",blocked:"Blocked download:",allow:"Allow",dismiss:"Dismiss",private:"Private"},vi:{newtab:"Tab mới",ph:"Tìm kiếm hoặc nhập địa chỉ",back:"Quay lại",fwd:"Tiến tới",reload:"Tải lại",stop:"Dừng",home:"Trang chủ",star:"Đánh dấu trang này",find:"Tìm trong trang",print:"In",dev:"Công cụ nhà phát triển",bm:"Dấu trang",hist:"Lịch sử",dl:"Tải xuống",set:"Cài đặt",priv:"Cửa sổ riêng tư mới",secure:"Kết nối được mã hoá",insecure:"Kết nối không an toàn",internal:"Trang của Arch Browser",close:"Đóng tab",fph:"Tìm trong trang",blocked:"Đã chặn tải xuống:",allow:"Cho phép",dismiss:"Bỏ qua",private:"Riêng tư"}}[L];
+const $=id=>document.getElementById(id),ic=n=>window.ICONS[n]||"";
+const send=o=>window.ipc.postMessage(JSON.stringify(o));
+[["back","arrow-left",S.back],["fwd","arrow-right",S.fwd],["home","house",S.home],["star","star",S.star],["bFind","search",S.find],["bPrint","printer",S.print],["bDev","wrench",S.dev],["bBm","bookmark",S.bm],["bHist","history",S.hist],["bDl","download",S.dl],["bSet","settings",S.set],["bPriv","eye-off",S.priv],["fPrev","chevron-up",""],["fNext","chevron-down",""],["fClose","x",""]].forEach(([i,n,t])=>{const e=$(i);e.innerHTML=ic(n);e.title=t});
+$("url").placeholder=S.ph;$("fq").placeholder=S.fph;$("bAllow").textContent=S.allow;$("bNo").textContent=S.dismiss;
+let st={tabs:[],active:0},focusAddr=false;
+$("back").onclick=()=>send({cmd:"back"});$("fwd").onclick=()=>send({cmd:"forward"});$("home").onclick=()=>send({cmd:"home"});
+$("reload").onclick=()=>{const a=st.tabs.find(t=>t.id==st.active);send({cmd:a&&a.loading?"stop":"reload"})};
+$("star").onclick=()=>send({cmd:"bookmark"});$("bFind").onclick=()=>send({cmd:"find_toggle"});$("bPrint").onclick=()=>send({cmd:"print"});$("bDev").onclick=()=>send({cmd:"devtools"});
+$("bBm").onclick=()=>send({cmd:"open_internal",page:"bookmarks"});$("bHist").onclick=()=>send({cmd:"open_internal",page:"history"});$("bDl").onclick=()=>send({cmd:"open_internal",page:"downloads"});$("bSet").onclick=()=>send({cmd:"open_internal",page:"settings"});$("bPriv").onclick=()=>send({cmd:"private"});
+$("zoom").onclick=()=>send({cmd:"zoom",value:0});
+const u=$("url");let typing=false;u.onfocus=()=>u.select();u.oninput=()=>{typing=true};u.onblur=()=>{typing=false};u.onkeydown=e=>{if(e.key==="Enter"){typing=false;send({cmd:"go",text:u.value});u.blur()}else if(e.key==="Escape"){typing=false;u.value=cur().url_display||"";u.blur()}};
+const fq=$("fq");fq.oninput=()=>send({cmd:"find",text:fq.value,back:false});fq.onkeydown=e=>{if(e.key==="Enter")send({cmd:"find",text:fq.value,back:e.shiftKey});if(e.key==="Escape")send({cmd:"find_close"})};
+$("fNext").onclick=()=>send({cmd:"find",text:fq.value,back:false});$("fPrev").onclick=()=>send({cmd:"find",text:fq.value,back:true});$("fClose").onclick=()=>send({cmd:"find_close"});
+let pend=null;$("bAllow").onclick=()=>{if(pend)send({cmd:"allow_download",url:pend});$("banner").style.display="none"};$("bNo").onclick=()=>{$("banner").style.display="none";send({cmd:"banner_close"})};
+function cur(){return st.tabs.find(t=>t.id==st.active)||{}}
+window.setState=s=>{st=s;const box=$("tabs");box.innerHTML="";
+ s.tabs.forEach(t=>{const d=document.createElement("div");d.className="tab"+(t.id==s.active?" act":"")+(t.loading?" load":"");
+  const f=document.createElement("span");f.className="fav";if(t.favicon&&!t.loading){const i=new Image();i.src=t.favicon;i.onerror=()=>{f.textContent=(t.title||"?")[0]};f.appendChild(i)}else if(!t.loading)f.textContent=(t.title||"?")[0].toUpperCase();
+  const tt=document.createElement("span");tt.className="t";tt.textContent=(t.private?"🕶 ":"")+(t.title||S.newtab);
+  const x=document.createElement("button");x.className="x";x.innerHTML=ic("x");x.title=S.close;x.onclick=e=>{e.stopPropagation();send({cmd:"close",id:t.id})};
+  d.append(f,tt,x);d.onclick=()=>send({cmd:"switch",id:t.id});d.onauxclick=e=>{if(e.button===1)send({cmd:"close",id:t.id})};box.appendChild(d)});
+ const p=document.createElement("button");p.className="ib";p.style.cssText="width:30px;height:30px;margin:0 0 3px 2px";p.innerHTML=ic("plus");p.onclick=()=>send({cmd:"new"});box.appendChild(p);
+ const a=cur();$("reload").innerHTML=ic(a.loading?"x":"rotate-cw");$("reload").title=a.loading?S.stop:S.reload;
+ if(!typing)u.value=a.url_display||"";
+ const lk=$("lock");lk.className=a.internal?"int":(a.secure?"":"bad");lk.innerHTML=ic(a.internal?"globe":(a.secure?"lock":"lock-open"));lk.title=a.internal?S.internal:(a.secure?S.secure:S.insecure);
+ $("star").classList.toggle("on",!!a.bookmarked);$("star").innerHTML=ic("star").replace('fill="none"',a.bookmarked?'fill="currentColor"':'fill="none"');
+ const z=$("zoom");z.style.display=a.zoom&&a.zoom!=100?"block":"none";z.textContent=a.zoom+"%";
+ $("bPriv").classList.toggle("on",!!s.private);$("find").style.display=s.find?"flex":"none";if(s.find&&!window._fo){fq.focus();fq.select()}window._fo=s.find;
+ if(s.focus_addr){typing=false;u.value=a.url_display||"";u.focus();u.select()}};
+window.showBanner=(msg,url)=>{pend=url;$("bmsg").innerHTML="<b>"+S.blocked+"</b> "+msg.replace(/[<>&]/g,"");$("banner").style.display="flex"};
+addEventListener("keydown",e=>{const k=e.key,m=e.ctrlKey||e.metaKey;if(m&&(k==="l"||k==="L")){e.preventDefault();u.focus();return}
+ let h=false;if(m&&k.length===1&&"tTwWrRfFdDhHjJ+=-_0".indexOf(k)>=0)h=true;if(m&&(k==="Tab"||k==="N"||k==="n"))h=true;if(k==="F5"||k==="F12"||(e.altKey&&(k==="ArrowLeft"||k==="ArrowRight")))h=true;
+ if(h){e.preventDefault();send({cmd:"key",key:k,ctrl:m,shift:e.shiftKey,alt:e.altKey})}},true);
+send({cmd:"ready"});
+</script>

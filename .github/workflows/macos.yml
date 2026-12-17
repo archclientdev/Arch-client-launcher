@@ -1,0 +1,64 @@
+name: macOS release
+
+# Pushing to the `macos` branch builds a universal (Intel + Apple Silicon) app and publishes the release `v<version>-macos`.
+on:
+  push:
+    branches: [macos]
+    paths-ignore: ['**/*.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-macos
+  cancel-in-progress: true
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build universal app
+    needs: test
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.77.2
+        with: { targets: "x86_64-apple-darwin,aarch64-apple-darwin" }
+      - uses: Swatinem/rust-cache@v2
+      - name: Build, bundle, sign (ad-hoc) and create dmg/zip
+        run: ./packaging/macos/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            dist/*.dmg
+            dist/*.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: assets, name: macos }
+      - name: Source archive, checksums and notes
+        run: |
+          VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          git archive --format=zip --prefix="ArchClient-source-v$VERSION/" -o "assets/ArchClient-source-v$VERSION.zip" HEAD
+          (cd assets && sha256sum * | grep -v SHA256SUMS > SHA256SUMS-macos.txt)
+          sed "s/{{VERSION}}/$VERSION/g" .github/release-notes/macos.md > notes.md
+          ls -la assets
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}-macos
+          name: Arch Client Launcher v${{ env.VERSION }} for macOS
+          body_path: notes.md
+          target_commitish: ${{ github.sha }}
+          files: assets/*
+          fail_on_unmatched_files: true
+          generate_release_notes: false

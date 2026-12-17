@@ -1,118 +1,121 @@
-# Arch Client for Windows
+<div align="center">
 
-A Minecraft launcher for Windows 10 and 11 (64-bit). Supports every Minecraft version and the Vanilla, Fabric, Quilt, Forge and NeoForge loaders. Written in Python with PyQt6.
+<img src="assets/img/icon-256.png" width="96" alt="Arch Client logo">
 
-Version 1.0. Qt 6 needs Windows 10 or newer; Windows 7 and 8 are not supported. Linux build: `linux` branch.
+# Arch Client Launcher
+
+**A fast, lightweight Minecraft launcher with a built-in browser — written in Rust.**
+
+[![Linux](https://github.com/archclientdev/Arch-client-launcher/actions/workflows/linux.yml/badge.svg?branch=linux)](https://github.com/archclientdev/Arch-client-launcher/actions/workflows/linux.yml)
+[![Windows](https://github.com/archclientdev/Arch-client-launcher/actions/workflows/windows.yml/badge.svg?branch=windows)](https://github.com/archclientdev/Arch-client-launcher/actions/workflows/windows.yml)
+[![macOS](https://github.com/archclientdev/Arch-client-launcher/actions/workflows/macos.yml/badge.svg?branch=macos)](https://github.com/archclientdev/Arch-client-launcher/actions/workflows/macos.yml)
+[![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
+
+[Download](#download) · [Features](#features) · [Build from source](#build-from-source) · [Security](#security) · [Contributing](CONTRIBUTING.md)
+
+<img src="docs/screenshots/launcher-home.png" width="720" alt="Arch Client Launcher — home page">
+
+</div>
+
+---
+
+Version 2 is a ground-up rewrite of the Python/PyQt6 launcher. It is a single native executable of about 10 MB — no Python, no Qt, no installer dependencies — and it keeps the look, the workflow and the `config.json` of the previous version.
 
 ## Download
 
-All downloads are on the [Releases page](https://github.com/caobeotime-lang/Arch-client-launcher/releases/tag/v1.0.0-windows):
+Every OS has its own branch and its own release. Pick yours on the [Releases page](https://github.com/archclientdev/Arch-client-launcher/releases):
 
-| File | What it is |
-|---|---|
-| `ArchClient-1.0.0-windows-x64-setup.exe` | Installer (recommended). Installs for the current user, no admin rights. |
-| `ArchClient-1.0.0-windows-x64.zip` | Portable version: extract and run `ArchClient.exe`. |
-| `ArchClient-1.0.0-windows-x64-standalone.exe` | Single-file executable (slower to start). |
-| `ArchClient-source-v1.0.0.zip` | Source code of this release. |
+| OS | Release | Packages |
+|---|---|---|
+| **Windows** 7 SP1 · 8 · 8.1 · 10 · 11 (x64 and x86) | `v2.0.0-windows` | installer `.exe`, portable `.zip` |
+| **macOS** 10.13+ (Intel and Apple Silicon) | `v2.0.0-macos` | `.dmg`, `.zip` (universal app) |
+| **Linux** (Arch, CachyOS, Ubuntu, Mint, Debian, Fedora, openSUSE, Void, …) x86_64 and aarch64 | `v2.0.0-linux` | `.deb`, `.rpm`, `.pkg.tar.zst`, `.AppImage`, `.tar.gz` |
 
-The files are not code-signed, so Windows SmartScreen may show "Windows protected your PC" on first run. Click **More info → Run anyway**.
-
-## Install
-
-- **Installer:** run `ArchClient-1.0.0-windows-x64-setup.exe` and follow the wizard.
-- **Portable:** extract `ArchClient-1.0.0-windows-x64.zip` to any folder and run `ArchClient.exe`. Python is not required.
-- **From source:** install Python 3.10+ from [python.org](https://www.python.org/downloads/) (tick *Add python.exe to PATH*) and double-click `run.bat`. It installs the dependencies on first run.
-
-On first start the launcher creates shortcuts in the Start Menu and on the Desktop. If you remove them in Settings they are not recreated.
+Each release also contains the source archive and a `SHA256SUMS-*.txt` file.
 
 ## Features
 
-- Pick any Minecraft version (release, snapshot, beta, alpha) and loader, then press Play. Whatever is missing (game files, loader, Java) is installed first.
-- Installs the right Java per Minecraft version (Temurin zip, portable, no admin): Java 8 for 1.16 and older, 17 for 1.17–1.20.4, 21 for 1.20.5+, 25 for 26.x. Existing installs are used first (Adoptium, Microsoft, Zulu, Corretto, the official launcher's runtime). If the download fails it falls back to `winget`.
-- Files page: browse, open, delete and add mods, resource packs, shaders and schematics.
-- Mods page: search and install from Modrinth, with required dependencies and SHA-512 checks.
-- Optimize page: one-click performance mods (Sodium, Lithium, Iris, FerriteCore; Embeddium, ModernFix and others for Forge/NeoForge) plus an optimized `options.txt`.
-- Console with launcher and game logs (capped at 4000 lines).
-- Multiple accounts: any number of offline names and Microsoft accounts. Pick one next to the Play button; press Play again to open another game with a different account. Several games can run at the same time (output in the Console is prefixed with the account name).
-- English and Vietnamese UI, interface sounds that can be turned off.
-- No console windows flash up when the launcher runs helper programs.
+- **All loaders** — Vanilla, Fabric, Quilt, Forge and NeoForge. Missing game files, loader and Java are downloaded automatically (portable Temurin, no admin rights needed).
+- **Accounts** — offline accounts and Microsoft accounts (OAuth2 + PKCE; you provide your own Azure application `client_id`, as before).
+- **Mods and modpacks** — search Modrinth for mods, resource packs and shaders, install them with their required dependencies, and install or import `.mrpack` modpacks into separate instances.
+- **Performance tuning** — performance mods per loader, an optimized `options.txt`, and OS-specific tweaks: gamemode / MangoHud / jemalloc / huge pages / NUMA on Linux, GPU preference / Game Mode / CPU priority / power plan on Windows, `caffeinate` on macOS.
+- **Built-in browser** — a separate window on the operating system's own web engine (WebView2, WKWebView, WebKitGTK): tabs, bookmarks, history, downloads, find in page, zoom, printing, DevTools, private windows, a choice of search engines, HTTPS-only mode, tracker blocking and permission lockdown.
+- **Sound and animation** — synthesized UI sounds with proper envelopes (no audio library needed), smooth page transitions, sliding selectors and toasts.
+- **Truly cross-platform** — one code base; per-OS code paths for Windows 7/8.1/10/11, macOS and Linux (X11 and Wayland).
 
-## Windows tweaks
+<div align="center">
+<img src="docs/screenshots/launcher-optimize.png" width="400" alt="Optimize page"> <img src="docs/screenshots/launcher-settings.png" width="400" alt="Settings page">
+<img src="docs/screenshots/browser-window.png" width="820" alt="Arch Browser window">
+</div>
 
-Optimize → Windows tweaks. None of these need admin rights or show a UAC prompt. They only change settings of your own account, and switching an option off restores the previous value.
+## Platform notes
 
-| Option | What it does | Default |
-|---|---|---|
-| High-performance GPU | Sets `java.exe` and `javaw.exe` to *High performance* under Settings → Display → Graphics. Hybrid-GPU laptops often run Java on the integrated GPU. | On |
-| Game Mode | Turns Windows Game Mode on. | On |
-| Higher CPU priority | Runs the game at *Above normal* priority. | On |
-| High-performance power plan | Switches to *High performance* (or *Ultimate* if present) only while the game runs and restores the old plan on exit. If the launcher is killed mid-game, the plan is restored on the next start. | Off |
-| Disable Game DVR | Stops Xbox Game Bar background capture. | Off |
-| Disable Fullscreen Optimizations | Applied to `java.exe`. Can lower input lag in fullscreen. | Off |
-| ZGC instead of G1 | Only used with 8 GB or more of RAM and Java 17+. | Off |
-
-The launcher also caps the game's RAM at 75% of the machine's memory and uses tuned JVM flags.
-
-It deliberately does not add Windows Defender exclusions for the game folder: mods are a common malware vector and the speedup is small.
-
-## Where data lives
-
-- Game: `%APPDATA%\.minecraft`, the same folder as the official launcher, so existing mods, saves and resource packs work immediately. Changeable in Settings.
-- Config, portable Java and error logs: `%LOCALAPPDATA%\ArchClient\`. `config.json` holds the login token.
-
-## Loaders and versions
-
-| Loader | Notes |
+| | Notes |
 |---|---|
-| Vanilla | Uses `.minecraft` directly. |
-| Fabric / Quilt | Fabric mods run on Quilt. |
-| Forge / NeoForge | The installer is run with the correct Java. Old Forge (1.7–1.12) needs Java 8, which the launcher handles. |
+| **Windows 7 / 8 / 8.1** | Built with Rust 1.77.2, the last release that supports these systems. The C runtime is linked statically, so no Visual C++ Redistributable is needed. The browser needs the WebView2 Runtime **109** (the last version for these systems); without it, links open in the default browser. |
+| **Windows x86 (32-bit)** | Java 32-bit is limited to about 1.4 GB of heap; the launcher caps the memory and switches to the serial GC automatically. |
+| **macOS** | Universal binary. The app is ad-hoc signed, not notarized: on first launch use right-click → *Open*, or `xattr -dr com.apple.quarantine ArchClient.app`. |
+| **Linux** | Packages need glibc 2.35+. On older systems or other architectures, build from source with `packaging/linux/build.sh`. The browser needs WebKitGTK 4.1 (`webkit2gtk-4.1`); it is optional. |
 
-- All loaders share `.minecraft` by default. Turn on *Separate folder per loader* in Settings to give each loader and version its own `instances\<loader>-<version>\`.
-- **OptiFine** has no official download API. Download the `.jar` from optifine.net, select **Forge** for the matching version and add the file under Files → Mods → Add file. For FPS, Fabric with Sodium and Iris is usually faster.
-- Loader icons are `assets\icons\loader-<name>.svg`. Replace a file with the same name to use another logo.
+## Build from source
 
-## Microsoft login
+You need Rust. The repository pins **1.77.2** (`rust-toolchain.toml`) so the Windows 7 build keeps working; any newer Rust also builds Windows 10+, Linux and macOS.
 
-Settings → Account → **Add Microsoft account**. The launcher opens your browser and catches the redirect on `localhost`; nothing needs to be pasted. Each account's session is remembered and refreshed before launch. Repeat to add more accounts; remove one with the trash icon.
-
-You need your own Azure app (enter its `client_id` in Settings):
-1. Azure Portal → App registrations → New registration, account type *Personal Microsoft accounts*.
-2. Authentication → add the **Mobile and desktop applications** platform with redirect URI `http://localhost`.
-3. Enable *Allow public client flows*.
-4. Microsoft must approve a new Azure app before it can call the Minecraft API: [request form](https://aka.ms/mce-reviewappid).
-
-Without an Azure app you can still play offline: add an offline account in Settings → Account.
-
-Running several games at once: every game uses the same game folder unless *Separate folder per loader* is on, so avoid opening the same world twice. Each game needs its own RAM; the launcher warns when free memory is low. Servers kick two sessions of the same Microsoft account, so use a different account per game.
-
-## Building ArchClient.exe
-
-On Windows with Python 3.10+:
-
-```bat
-python build_windows.py            :: folder + .zip in dist\
-python build_windows.py --onefile  :: single .exe (slower to start, more likely to be flagged by Defender)
+```sh
+git clone https://github.com/archclientdev/Arch-client-launcher
+cd Arch-client-launcher
+cargo build --release --locked -p arch-client -p arch-browser
+./target/release/arch-client --selftest     # quick headless check
+./target/release/arch-client
 ```
 
-The Inno Setup script for the installer is `installer/archclient.iss`. Push to the `windows` branch and the GitHub Actions workflow `.github/workflows/windowsbuild.yml` builds the zip, the setup.exe installer and the standalone exe, then uploads them to the `v1.0.0-windows` release.
+Helper scripts:
 
-## Layout
+| Platform | Command | Output |
+|---|---|---|
+| Linux | `packaging/linux/build.sh`, then `packaging/linux/install.sh` | `dist/`, installed into `~/.local/opt/arch-client` |
+| Linux | `packaging/linux/package.sh <version> <arch> <bin-dir> <out-dir>` | `.tar.gz`, `.deb`, `.rpm`, `.AppImage` |
+| Arch / CachyOS | `cd packaging/linux && makepkg -si` | pacman package |
+| Windows | `packaging\windows\build.ps1 [-Arch x64\|x86\|both] [-Installer]` | `dist\*.zip` (and Inno Setup installers) |
+| macOS | `packaging/macos/build.sh` | `dist/ArchClient.app`, `.dmg`, `.zip` |
+
+Linux build dependencies for the browser: `libwebkit2gtk-4.1-dev libgtk-3-dev` (Debian/Ubuntu), `webkit2gtk-4.1 gtk3` (Arch), `webkit2gtk4.1-devel gtk3-devel` (Fedora).
+
+## Upgrading from the Python version
+
+The settings file (`config.json`) is read as-is from the same location, including accounts and tuning options. Microsoft refresh tokens are encrypted the first time the file is saved. Your `.minecraft` folder, mods and worlds are untouched.
+
+## Security
+
+- Microsoft refresh tokens are encrypted on disk with XChaCha20-Poly1305. The key is derived from a random per-install key file (mode 0600), the machine id and the user name, so copying `config.json` alone to another machine does not expose the account. It does **not** protect against other processes running as your own user.
+- Downloads use HTTPS only. Files with a published hash (SHA-1 for Mojang, SHA-512 for Modrinth, SHA-256 for Java) are verified and rejected on mismatch; files without a hash are only fetched from a short list of trusted hosts.
+- Archive extraction blocks `../`, absolute paths, drive letters, symlinks that leave the destination folder and decompression bombs.
+- Microsoft sign-in uses PKCE and a `state` check on a loopback port and rejects requests whose `Host` header is not localhost.
+- Access tokens are masked in the console, in log files and in error reports.
+- Log4Shell hardening is applied to every launch (`-Dlog4j2.formatMsgNoLookups=true` plus Mojang's patched logging configuration for old versions).
+- The browser only accepts privileged commands from its own internal pages, which carry a per-session random nonce. Web pages can only send keyboard shortcuts and a favicon URL. Executable downloads are blocked until you explicitly allow them, and the "open" button never launches executables.
+- Tracker blocking blocks top-level navigations by domain and filters sub-requests with an injected script. It is best-effort, not a replacement for a full content blocker.
+
+Please report vulnerabilities privately — see [SECURITY.md](SECURITY.md).
+
+## Project layout
 
 ```
-arch_laucher.py        entry point
-archclient/
-  core.py              non-GUI logic (Java, Modrinth, config)
-  winsys.py            Windows-only code: registry, power plan, .lnk shortcuts, Java lookup
-  controller.py        background jobs and signals to the GUI
-  bootstrap.py         paths, dependency install, error logs
-  sound.py, i18n.py, ui/
-assets/icons/          Lucide icons (SVG) and loader icons
-img/                   app icon and logo (icon.ico is used for the exe and shortcuts)
+crates/core      launcher logic (no GUI): config, Mojang/loader installers, Java, auth, Modrinth, tuning, sound
+crates/launcher  the egui application (arch-client)
+crates/browser   the browser window (arch-browser), built on wry + tao
+assets/          fonts, icons, logo
+packaging/       Linux, Windows and macOS packaging scripts
+tools/           mock servers and generators used for offline testing
+docs/            architecture notes, testing report, screenshots
 ```
 
-Not affiliated with Mojang or Microsoft. Source code: see [LICENSE](LICENSE). Icons from [Lucide](https://lucide.dev), ISC license.
+More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/TESTING.md](docs/TESTING.md).
 
-## Contributors
+## Branches and releases
 
-See the [contributors graph](https://github.com/caobeotime-lang/Arch-client-launcher/graphs/contributors).
+The three branches `linux`, `windows` and `macos` contain the same source tree. Pushing to a branch runs its workflow, which builds and tests that platform and publishes the release `v<version>-<os>` with all assets.
+
+## License
+
+GPL-3.0-or-later, like the original project. Bundled assets: Inter and JetBrains Mono fonts (SIL Open Font License 1.1), Lucide icons (ISC).

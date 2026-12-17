@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/launcher", "crates/browser"]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2021"
+rust-version = "1.77"
+license = "GPL-3.0-or-later"
+authors = ["Arch Client"]
+repository = "https://github.com/archclientdev/Arch-client-launcher"
+homepage = "https://github.com/archclientdev/Arch-client-launcher"
+
+[profile.release]
+opt-level = "s"
+lto = false
+codegen-units = 16
+strip = true
+panic = "abort"
+
+[profile.dev]
+opt-level = 1
+debug = 0
