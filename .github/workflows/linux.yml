@@ -45,9 +45,9 @@ jobs:
           ./packaging/linux/package.sh "$VERSION" "${{ matrix.arch }}" target/release dist
       - name: Keep binaries for the Arch package job
         run: mkdir -p bins && cp target/release/arch-client target/release/arch-browser bins/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: "linux-${{ matrix.arch }}", path: dist/*, if-no-files-found: error }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: "bins-${{ matrix.arch }}", path: bins/*, if-no-files-found: error }
 
   arch-package:
@@ -70,7 +70,7 @@ jobs:
           useradd -m builder && chown -R builder pkg
           cd pkg && su builder -c "ARCH_CLIENT_VERSION=$VERSION makepkg --nodeps --noconfirm"
           mkdir -p ../dist && cp *.pkg.tar.zst "../dist/ArchClient-$VERSION-x86_64.pkg.tar.zst"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: linux-arch-package, path: dist/*, if-no-files-found: error }
 
   release:
