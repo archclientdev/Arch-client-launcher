@@ -21,7 +21,7 @@ jobs:
   build:
     name: Build universal app
     needs: test
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.77.2
