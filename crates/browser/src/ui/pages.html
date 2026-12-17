@@ -1,0 +1,53 @@
+<!doctype html><meta charset="utf-8"><title>Arch Browser</title>
+<style>/*STYLE*/
+html,body{overflow:auto;-webkit-user-select:text;user-select:text}
+body{background:radial-gradient(900px 500px at 85% -10%,rgba(77,163,212,.10),transparent),linear-gradient(#14171d,#0d0f13);min-height:100%}
+.wrap{max-width:760px;margin:0 auto;padding:48px 24px 60px}
+h1{font-size:26px;font-weight:600;margin:0 0 6px}p.sub{color:var(--muted);margin:0 0 22px}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:6px 18px}
+.row{display:flex;align-items:center;gap:12px;min-height:46px;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.row .ti{flex:1;min-width:0}.row .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}.row .u{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row a{color:inherit;text-decoration:none;cursor:pointer}.row a:hover .t{color:var(--accent2)}
+.btn{height:34px;padding:0 14px;border-radius:10px;background:rgba(255,255,255,.07);border:1px solid var(--line);color:var(--text)}.btn:hover{background:rgba(255,255,255,.12)}.btn.p{background:var(--accent);color:#0b0d11;border-color:transparent;font-weight:600}.btn.d{color:var(--err)}
+.big{display:flex;gap:10px;margin:36px 0 28px}.big input{flex:1;height:52px;border-radius:26px;border:1px solid var(--line);background:rgba(255,255,255,.06);padding:0 22px;font-size:16px}.big input:focus{border-color:var(--accent)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.tile{background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:16px 12px;text-align:center;cursor:pointer;min-width:0}.tile:hover{background:rgba(255,255,255,.08)}
+.tile .l{width:40px;height:40px;border-radius:12px;background:rgba(77,163,212,.18);color:var(--accent2);display:grid;place-items:center;margin:0 auto 8px;font-weight:600;font-size:16px}.tile .n{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sw{position:relative;width:44px;height:24px;border-radius:12px;background:rgba(255,255,255,.12);cursor:pointer;flex:none;transition:background .15s}.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#c9cfda;transition:left .15s,background .15s}.sw.on{background:var(--accent)}.sw.on::after{left:23px;background:#fff}
+select{height:34px;border-radius:10px;background:#1c2027;color:var(--text);border:1px solid var(--line);padding:0 10px;font:inherit}
+.warn{text-align:center;padding-top:70px}.warn .ico{width:64px;height:64px;margin:0 auto 14px;color:var(--warn)}.warn .ico svg{width:64px;height:64px}.warn code{background:rgba(255,255,255,.07);padding:2px 8px;border-radius:6px;word-break:break-all}
+.muted{color:var(--muted)}.empty{padding:26px 0;text-align:center;color:var(--muted)}
+</style>
+<div class="wrap" id="app"></div>
+<script>/*ICONS*/</script>
+<script>
+const send=o=>window.ipc.postMessage(JSON.stringify(o)),R=(location.pathname.replace(/^\/+/,"")||"newtab").split("/")[0],P=new URLSearchParams(location.search);
+const T={en:{newtab:"New tab",ph:"Search or enter address",hist:"History",bm:"Bookmarks",dl:"Downloads",set:"Settings",clear:"Clear all",remove:"Remove",none:"Nothing here yet.",open:"Open",show:"Show in folder",done:"Done",run:"Downloading…",fail:"Failed",cancel:"Cancelled",engine:"Search engine",https:"HTTPS-only mode",httpsd:"Warn before loading pages that are not encrypted.",block:"Block trackers and ads",blockd:"Built-in domain list; applies to new tabs.",exit:"Clear browsing data when closing",clrnow:"Clear browsing data now",cleared:"Cleared",priv:"Privacy",warnT:"Connection is not secure",warnB:"This page does not use HTTPS, so anything you send can be read by others on the network.",goback:"Go back",cont:"Continue anyway",search:"Search history",quick:"Quick links",gpc:"Sends Global Privacy Control, denies location, camera, microphone and notification requests.",privnote:"Private window: history and cookies are not saved."},
+vi:{newtab:"Tab mới",ph:"Tìm kiếm hoặc nhập địa chỉ",hist:"Lịch sử",bm:"Dấu trang",dl:"Tải xuống",set:"Cài đặt",clear:"Xoá tất cả",remove:"Xoá",none:"Chưa có gì.",open:"Mở",show:"Mở thư mục",done:"Xong",run:"Đang tải…",fail:"Lỗi",cancel:"Đã huỷ",engine:"Công cụ tìm kiếm",https:"Chỉ cho phép HTTPS",httpsd:"Cảnh báo trước khi tải trang không mã hoá.",block:"Chặn trình theo dõi và quảng cáo",blockd:"Dùng danh sách tên miền tích hợp; áp dụng cho tab mới.",exit:"Xoá dữ liệu duyệt web khi đóng",clrnow:"Xoá dữ liệu duyệt web ngay",cleared:"Đã xoá",priv:"Quyền riêng tư",warnT:"Kết nối không an toàn",warnB:"Trang này không dùng HTTPS, người khác trong cùng mạng có thể đọc mọi thứ bạn gửi.",goback:"Quay lại",cont:"Vẫn tiếp tục",search:"Tìm trong lịch sử",quick:"Liên kết nhanh",gpc:"Gửi Global Privacy Control, từ chối yêu cầu vị trí, camera, micro và thông báo.",privnote:"Cửa sổ riêng tư: lịch sử và cookie không được lưu."}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ic=n=>window.ICONS[n]||"";let D,L,S;
+const QUICK=[["Modrinth","https://modrinth.com"],["Minecraft Wiki","https://minecraft.wiki"],["Fabric","https://fabricmc.net"],["Planet Minecraft","https://www.planetminecraft.com"]];
+function list(items,fn){return items.length?`<div class="card">${items.map(fn).join("")}</div>`:`<div class="empty">${S.none}</div>`}
+const go=u=>send({cmd:"go",text:u});window.go=go;
+function render(){document.title=S[{newtab:"newtab",history:"hist",bookmarks:"bm",downloads:"dl",settings:"set",warn:"warnT"}[R]]||"Arch Browser";const a=document.getElementById("app");
+ if(R==="newtab"){const tiles=[...D.bookmarks.slice(0,8).map(b=>[b.title||b.url,b.url]),...QUICK.filter(q=>!D.bookmarks.some(b=>b.url.startsWith(q[1])))].slice(0,8);
+  a.innerHTML=`<div style="text-align:center;margin-top:30px"><h1>Arch Browser</h1>${D.private?`<p class="sub">${S.privnote}</p>`:""}</div><form class="big" id="f"><input id="q" autofocus placeholder="${S.ph}" autocomplete="off"></form><div class="tiles">${tiles.map(t=>`<div class="tile" onclick="go('${esc(t[1])}')"><div class="l">${esc((t[0]||"?")[0].toUpperCase())}</div><div class="n">${esc(t[0])}</div></div>`).join("")}</div>`;
+  document.getElementById("f").onsubmit=e=>{e.preventDefault();go(document.getElementById("q").value)};}
+ else if(R==="history"){const q=(window._q||"").toLowerCase();const items=D.history.slice().reverse().filter(h=>(h.title+h.url).toLowerCase().includes(q)).slice(0,300);
+  a.innerHTML=`<h1>${S.hist}</h1><p class="sub"><input id="hq" class="btn" style="width:260px;text-align:left" placeholder="${S.search}" value="${esc(window._q||"")}"> <button class="btn d" id="hc">${S.clear}</button></p>`+list(items,h=>`<div class="row"><a class="ti" onclick="go('${esc(h.url)}')"><div class="t">${esc(h.title||h.url)}</div><div class="u">${esc(h.url)}</div></a></div>`);
+  document.getElementById("hq").oninput=e=>{window._q=e.target.value;render();const i=document.getElementById("hq");i.focus();i.setSelectionRange(i.value.length,i.value.length)};document.getElementById("hc").onclick=()=>{send({cmd:"history_clear"});D.history=[];render()};}
+ else if(R==="bookmarks"){a.innerHTML=`<h1>${S.bm}</h1><p class="sub"></p>`+list(D.bookmarks,b=>`<div class="row"><a class="ti" onclick="go('${esc(b.url)}')"><div class="t">${esc(b.title||b.url)}</div><div class="u">${esc(b.url)}</div></a><button class="btn d" data-u="${esc(b.url)}">${S.remove}</button></div>`);
+  a.querySelectorAll("button[data-u]").forEach(b=>b.onclick=()=>{send({cmd:"bm_remove",url:b.dataset.u});D.bookmarks=D.bookmarks.filter(x=>x.url!==b.dataset.u);render()});}
+ else if(R==="downloads"){a.innerHTML=`<h1>${S.dl}</h1><p class="sub"></p>`+list(D.downloads.slice().reverse(),d=>`<div class="row"><div class="ti"><div class="t">${esc(d.name)}</div><div class="u">${esc(d.path||d.url)}</div></div><span class="muted">${S[{done:"done",run:"run",fail:"fail",cancel:"cancel"}[d.state]]}</span>${d.state==="done"?`<button class="btn" data-o="${esc(d.path)}">${S.open}</button><button class="btn" data-s="${esc(d.path)}">${S.show}</button>`:""}</div>`);
+  a.querySelectorAll("button[data-o]").forEach(b=>b.onclick=()=>send({cmd:"dl_open",path:b.dataset.o}));a.querySelectorAll("button[data-s]").forEach(b=>b.onclick=()=>send({cmd:"dl_show",path:b.dataset.s}));}
+ else if(R==="settings"){const E=D.engines.map(e=>`<option value="${e[0]}" ${e[0]===D.settings.search?"selected":""}>${esc(e[1])}</option>`).join("");
+  const sw=(k,t,d)=>`<div class="row"><div class="ti"><div class="t">${t}</div><div class="u" style="white-space:normal">${d||""}</div></div><div class="sw ${D.settings[k]?"on":""}" data-k="${k}"></div></div>`;
+  a.innerHTML=`<h1>${S.set}</h1><p class="sub">${S.gpc}</p><div class="card"><div class="row"><div class="ti"><div class="t">${S.engine}</div></div><select id="se">${E}</select></div>${sw("https_only",S.https,S.httpsd)}${sw("block_trackers",S.block,S.blockd)}${sw("clear_on_exit",S.exit,"")}</div><p><button class="btn d" id="cn">${S.clrnow}</button> <span class="muted" id="cm"></span></p>`;
+  document.getElementById("se").onchange=e=>{D.settings.search=e.target.value;send({cmd:"setting",key:"search",value:e.target.value})};
+  a.querySelectorAll(".sw").forEach(s=>s.onclick=()=>{const k=s.dataset.k;D.settings[k]=!D.settings[k];s.classList.toggle("on",D.settings[k]);send({cmd:"setting",key:k,value:D.settings[k]})});
+  document.getElementById("cn").onclick=()=>{send({cmd:"clear_data"});document.getElementById("cm").textContent=S.cleared};}
+ else if(R==="warn"){const u=P.get("u")||"";a.innerHTML=`<div class="warn"><div class="ico">${ic("shield-alert")}</div><h1>${S.warnT}</h1><p class="sub">${S.warnB}</p><p><code>${esc(u)}</code></p><p style="margin-top:26px"><button class="btn p" id="gb">${S.goback}</button> <button class="btn" id="gc">${S.cont}</button></p></div>`;
+  document.getElementById("gb").onclick=()=>send({cmd:"home"});document.getElementById("gc").onclick=()=>send({cmd:"allow_http",url:u});}
+ else a.innerHTML=`<div class="empty">404</div>`}
+fetch("/api/data").then(r=>r.json()).then(d=>{D=d;L=d.lang==="vi"?"vi":"en";S=T[L];render()});
+addEventListener("keydown",e=>{if(e.key==="Escape")send({cmd:"find_close"})});
+</script>

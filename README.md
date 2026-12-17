@@ -1,130 +1,121 @@
-# Arch Client
+<div align="center">
 
-A Minecraft launcher for Linux. Supports every Minecraft version and the Vanilla, Fabric, Quilt, Forge and NeoForge loaders. Written in Python with PyQt6.
+<img src="assets/img/icon-256.png" width="96" alt="Arch Client logo">
 
-Version 1.0. Windows build: `windows` branch.
+# Arch Client Launcher
 
-## Features
+**A fast, lightweight Minecraft launcher with a built-in browser — written in Rust.**
 
-- Pick any Minecraft version (release, snapshot, beta, alpha) and loader, then press Play. Whatever is missing (game files, loader, Java) is installed first.
-- Installs the right Java per Minecraft version (Temurin, portable, no root): Java 8 for 1.16 and older, 17 for 1.17–1.20.4, 21 for 1.20.5+, 25 for 26.x. Several Java versions can sit side by side.
-- Files page: browse, open, delete and add mods, resource packs, shaders and schematics.
-- Mods page: search and install from Modrinth. Required dependencies are installed too and downloads are checked against SHA-512.
-- Optimize page: one-click performance mods (Sodium, Lithium, Iris, FerriteCore; Embeddium, ModernFix and others for Forge/NeoForge) plus an optimized `options.txt`.
-- Linux tweaks: gamemode, MangoHud, jemalloc, Mesa/NVIDIA environment variables, CPU governor hint, transparent huge pages, ZGC.
-- Console with launcher and game logs (capped at 4000 lines).
-- Multiple accounts: any number of offline names and Microsoft accounts. Pick one next to the Play button; press Play again to open another game with a different account. Several games can run at the same time (output in the Console is prefixed with the account name).
-- English and Vietnamese UI, interface sounds that can be turned off.
-- Creates its menu and desktop shortcuts on first start. If you remove them in Settings they are not recreated.
-- Closing the launcher does not kill a running game. Errors are written to `~/.config/arch-client-launcher/error_logs/`.
+[![Linux](https://github.com/archclientdev/Arch-client-launcher/actions/workflows/linux.yml/badge.svg?branch=linux)](https://github.com/archclientdev/Arch-client-launcher/actions/workflows/linux.yml)
+[![Windows](https://github.com/archclientdev/Arch-client-launcher/actions/workflows/windows.yml/badge.svg?branch=windows)](https://github.com/archclientdev/Arch-client-launcher/actions/workflows/windows.yml)
+[![macOS](https://github.com/archclientdev/Arch-client-launcher/actions/workflows/macos.yml/badge.svg?branch=macos)](https://github.com/archclientdev/Arch-client-launcher/actions/workflows/macos.yml)
+[![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
+
+[Download](#download) · [Features](#features) · [Build from source](#build-from-source) · [Security](#security) · [Contributing](CONTRIBUTING.md)
+
+<img src="docs/screenshots/launcher-home.png" width="720" alt="Arch Client Launcher — home page">
+
+</div>
+
+---
+
+Version 2 is a ground-up rewrite of the Python/PyQt6 launcher. It is a single native executable of about 10 MB — no Python, no Qt, no installer dependencies — and it keeps the look, the workflow and the `config.json` of the previous version.
 
 ## Download
 
-All downloads are on the [Releases page](https://github.com/caobeotime-lang/Arch-client-launcher/releases/tag/v1.0.0-linux):
+Every OS has its own branch and its own release. Pick yours on the [Releases page](https://github.com/archclientdev/Arch-client-launcher/releases):
 
-| File | What it is |
+| OS | Release | Packages |
+|---|---|---|
+| **Windows** 7 SP1 · 8 · 8.1 · 10 · 11 (x64 and x86) | `v2.0.0-windows` | installer `.exe`, portable `.zip` |
+| **macOS** 10.13+ (Intel and Apple Silicon) | `v2.0.0-macos` | `.dmg`, `.zip` (universal app) |
+| **Linux** (Arch, CachyOS, Ubuntu, Mint, Debian, Fedora, openSUSE, Void, …) x86_64 and aarch64 | `v2.0.0-linux` | `.deb`, `.rpm`, `.pkg.tar.zst`, `.AppImage`, `.tar.gz` |
+
+Each release also contains the source archive and a `SHA256SUMS-*.txt` file.
+
+## Features
+
+- **All loaders** — Vanilla, Fabric, Quilt, Forge and NeoForge. Missing game files, loader and Java are downloaded automatically (portable Temurin, no admin rights needed).
+- **Accounts** — offline accounts and Microsoft accounts (OAuth2 + PKCE; you provide your own Azure application `client_id`, as before).
+- **Mods and modpacks** — search Modrinth for mods, resource packs and shaders, install them with their required dependencies, and install or import `.mrpack` modpacks into separate instances.
+- **Performance tuning** — performance mods per loader, an optimized `options.txt`, and OS-specific tweaks: gamemode / MangoHud / jemalloc / huge pages / NUMA on Linux, GPU preference / Game Mode / CPU priority / power plan on Windows, `caffeinate` on macOS.
+- **Built-in browser** — a separate window on the operating system's own web engine (WebView2, WKWebView, WebKitGTK): tabs, bookmarks, history, downloads, find in page, zoom, printing, DevTools, private windows, a choice of search engines, HTTPS-only mode, tracker blocking and permission lockdown.
+- **Sound and animation** — synthesized UI sounds with proper envelopes (no audio library needed), smooth page transitions, sliding selectors and toasts.
+- **Truly cross-platform** — one code base; per-OS code paths for Windows 7/8.1/10/11, macOS and Linux (X11 and Wayland).
+
+<div align="center">
+<img src="docs/screenshots/launcher-optimize.png" width="400" alt="Optimize page"> <img src="docs/screenshots/launcher-settings.png" width="400" alt="Settings page">
+<img src="docs/screenshots/browser-window.png" width="820" alt="Arch Browser window">
+</div>
+
+## Platform notes
+
+| | Notes |
 |---|---|
-| `ArchClient-1.0.0-linux-x86_64.tar.gz` | Ready to run, includes `install.sh` (installs into `~/.local`, no sudo). |
-| `ArchClient-1.0.0-amd64.deb` | Debian, Ubuntu, Mint: `sudo apt install ./ArchClient-1.0.0-amd64.deb` |
-| `ArchClient-1.0.0-x86_64.rpm` | Fedora, RHEL, openSUSE: `sudo dnf install ./ArchClient-1.0.0-x86_64.rpm` |
-| `ArchClient-1.0.0-x86_64.pkg.tar.zst` | Arch Linux: `sudo pacman -U ./ArchClient-1.0.0-x86_64.pkg.tar.zst` |
-| `ArchClient-1.0.0-x86_64.AppImage` | Portable, one file (requires `libfuse2`). |
-| `ArchClient-source-v1.0.0.zip` | Source code of this release. |
+| **Windows 7 / 8 / 8.1** | Built with Rust 1.77.2, the last release that supports these systems. The C runtime is linked statically, so no Visual C++ Redistributable is needed. The browser needs the WebView2 Runtime **109** (the last version for these systems); without it, links open in the default browser. |
+| **Windows x86 (32-bit)** | Java 32-bit is limited to about 1.4 GB of heap; the launcher caps the memory and switches to the serial GC automatically. |
+| **macOS** | Universal binary. The app is ad-hoc signed, not notarized: on first launch use right-click → *Open*, or `xattr -dr com.apple.quarantine ArchClient.app`. |
+| **Linux** | Packages need glibc 2.35+. On older systems or other architectures, build from source with `packaging/linux/build.sh`. The browser needs WebKitGTK 4.1 (`webkit2gtk-4.1`); it is optional. |
 
-## Run
+## Build from source
 
-Requires Python 3.10+. On first start the launcher installs `PyQt6`, `minecraft-launcher-lib` and `requests` if they are missing.
+You need Rust. The repository pins **1.77.2** (`rust-toolchain.toml`) so the Windows 7 build keeps working; any newer Rust also builds Windows 10+, Linux and macOS.
 
-```bash
-git clone https://github.com/caobeotime-lang/Arch-client-launcher.git
+```sh
+git clone https://github.com/archclientdev/Arch-client-launcher
 cd Arch-client-launcher
-git checkout linux
-./run.sh            # or: python3 arch_laucher.py
+cargo build --release --locked -p arch-client -p arch-browser
+./target/release/arch-client --selftest     # quick headless check
+./target/release/arch-client
 ```
 
-To install the dependencies yourself: `pip install -r requirements.txt`
+Helper scripts:
 
-### Distro notes
+| Platform | Command | Output |
+|---|---|---|
+| Linux | `packaging/linux/build.sh`, then `packaging/linux/install.sh` | `dist/`, installed into `~/.local/opt/arch-client` |
+| Linux | `packaging/linux/package.sh <version> <arch> <bin-dir> <out-dir>` | `.tar.gz`, `.deb`, `.rpm`, `.AppImage` |
+| Arch / CachyOS | `cd packaging/linux && makepkg -si` | pacman package |
+| Windows | `packaging\windows\build.ps1 [-Arch x64\|x86\|both] [-Installer]` | `dist\*.zip` (and Inno Setup installers) |
+| macOS | `packaging/macos/build.sh` | `dist/ArchClient.app`, `.dmg`, `.zip` |
 
-| Problem | Fix |
-|---|---|
-| "xcb-cursor0 / libxcb-cursor0 is needed" | The launcher tries to install it. Otherwise: `sudo apt install libxcb-cursor0`, `sudo pacman -S xcb-util-cursor` or `sudo dnf install xcb-util-cursor` |
-| pip reports "externally-managed-environment" | The launcher retries with `--break-system-packages` / `--user`. Or use a venv: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python arch_laucher.py` |
-| Fedora Silverblue / SteamOS (read-only root) | Use a venv as above. Java is downloaded as a portable build, so no system package is needed. |
+Linux build dependencies for the browser: `libwebkit2gtk-4.1-dev libgtk-3-dev` (Debian/Ubuntu), `webkit2gtk-4.1 gtk3` (Arch), `webkit2gtk4.1-devel gtk3-devel` (Fedora).
 
-## Loaders and versions
+## Upgrading from the Python version
 
-| Loader | Notes |
-|---|---|
-| Vanilla | Uses `~/.minecraft` directly. |
-| Fabric / Quilt | Fabric mods run on Quilt. |
-| Forge / NeoForge | The installer is run with the correct Java. Old Forge (1.7–1.12) needs Java 8, which the launcher handles. |
+The settings file (`config.json`) is read as-is from the same location, including accounts and tuning options. Microsoft refresh tokens are encrypted the first time the file is saved. Your `.minecraft` folder, mods and worlds are untouched.
 
-- The version list comes from Mojang and is filtered by loader. Settings → *Version type* shows snapshots, betas and alphas. The list is cached, so it still opens offline.
-- All loaders share `~/.minecraft` by default (mods, saves and config as in the stock launcher). Turn on *Separate folder per loader* in Settings to give each loader and version its own `~/.minecraft/instances/<loader>-<version>/`. Game files, libraries and assets stay shared.
-- Loader icons are `assets/icons/loader-<name>.svg` (Lucide icons by default). Replace a file with the same name to use another logo.
+## Security
 
-### OptiFine
+- Microsoft refresh tokens are encrypted on disk with XChaCha20-Poly1305. The key is derived from a random per-install key file (mode 0600), the machine id and the user name, so copying `config.json` alone to another machine does not expose the account. It does **not** protect against other processes running as your own user.
+- Downloads use HTTPS only. Files with a published hash (SHA-1 for Mojang, SHA-512 for Modrinth, SHA-256 for Java) are verified and rejected on mismatch; files without a hash are only fetched from a short list of trusted hosts.
+- Archive extraction blocks `../`, absolute paths, drive letters, symlinks that leave the destination folder and decompression bombs.
+- Microsoft sign-in uses PKCE and a `state` check on a loopback port and rejects requests whose `Host` header is not localhost.
+- Access tokens are masked in the console, in log files and in error reports.
+- Log4Shell hardening is applied to every launch (`-Dlog4j2.formatMsgNoLookups=true` plus Mojang's patched logging configuration for old versions).
+- The browser only accepts privileged commands from its own internal pages, which carry a per-session random nonce. Web pages can only send keyboard shortcuts and a favicon URL. Executable downloads are blocked until you explicitly allow them, and the "open" button never launches executables.
+- Tracker blocking blocks top-level navigations by domain and filters sub-requests with an injected script. It is best-effort, not a replacement for a full content blocker.
 
-OptiFine has no official download API, so the launcher does not fetch it. Download the `.jar` from optifine.net, select **Forge** for the matching version and add the file under Files → Mods → Add file. For FPS, Fabric with Sodium and Iris is usually faster.
+Please report vulnerabilities privately — see [SECURITY.md](SECURITY.md).
 
-## Microsoft login
-
-Settings → Account → **Add Microsoft account**. The launcher opens your browser and catches the redirect on `localhost`; nothing needs to be pasted. Each account's session is remembered and refreshed before launch. Repeat to add more accounts; remove one with the trash icon.
-
-You need your own Azure app (enter its `client_id` in Settings):
-1. Azure Portal → App registrations → New registration, account type *Personal Microsoft accounts*.
-2. Authentication → add the **Mobile and desktop applications** platform with redirect URI `http://localhost` (and `https://login.microsoftonline.com/consumers/oauth2/nativeclient` if you want the paste-URL mode).
-3. Enable *Allow public client flows*.
-4. Microsoft must approve a new Azure app before it can call the Minecraft API: [request form](https://aka.ms/mce-reviewappid). Until then you get a "not permitted" error.
-
-Without an Azure app you can still play offline: add an offline account in Settings → Account.
-
-Running several games at once: every game uses the same game folder unless *Separate folder per loader* is on, so avoid opening the same world twice. Each game needs its own RAM; the launcher warns when free memory is low. Servers kick two sessions of the same Microsoft account, so use a different account per game.
-
-The token is stored in `~/.config/arch-client-launcher/config.json` (mode 600).
-
-## Transparency and blur
-
-The translucent window needs a compositor. The launcher detects this:
-
-- Wayland (GNOME, KDE, Hyprland, Sway and others): always on.
-- X11: on if a compositor is running (KWin, Mutter, picom, ...); otherwise a solid background is used to avoid black borders.
-
-Override with `ARCH_TRANSLUCENT=1 ./run.sh` or `ARCH_TRANSLUCENT=0 ./run.sh`.
-
-## Building
-
-```bash
-python3 build_linux.py             # onedir + .tar.gz
-python3 build_linux.py --appimage  # also an .AppImage
-python3 build_linux.py --deb       # also a .deb (Debian, Ubuntu, Mint)
-```
-
-The GitHub Actions workflow `.github/workflows/linuxbuild.yml` builds on every push to the `linux` branch and uploads the tar.gz, AppImage, .deb, .rpm and .pkg.tar.zst to the `v1.0.0-linux` release. It builds on Ubuntu 22.04, so the result runs on distros with glibc 2.35 or newer.
-
-## Layout
+## Project layout
 
 ```
-arch_laucher.py        entry point
-archclient/
-  core.py              non-GUI logic (Java, Modrinth, Linux tweaks, config)
-  controller.py        background jobs and signals to the GUI
-  bootstrap.py         dependency install, distro detection, error logs
-  winsys.py            Windows-only code (unused on Linux)
-  sound.py             interface sounds (WAVs are synthesized)
-  i18n.py              English / Vietnamese strings
-  ui/                  theme, widgets, pages, main window
-assets/icons/          Lucide icons (SVG) and loader icons
-img/                   app icon and logo
+crates/core      launcher logic (no GUI): config, Mojang/loader installers, Java, auth, Modrinth, tuning, sound
+crates/launcher  the egui application (arch-client)
+crates/browser   the browser window (arch-browser), built on wry + tao
+assets/          fonts, icons, logo
+packaging/       Linux, Windows and macOS packaging scripts
+tools/           mock servers and generators used for offline testing
+docs/            architecture notes, testing report, screenshots
 ```
 
-## Notes
+More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/TESTING.md](docs/TESTING.md).
 
-- Launcher data: `~/.config/arch-client-launcher/`, cache: `~/.cache/arch-client/`, game: `~/.minecraft` (changeable in Settings).
-- Sound uses Qt Multimedia when an audio device exists, otherwise `pw-play`, `paplay` or `aplay`.
-- Not affiliated with Mojang or Microsoft.
+## Branches and releases
+
+The three branches `linux`, `windows` and `macos` contain the same source tree. Pushing to a branch runs its workflow, which builds and tests that platform and publishes the release `v<version>-<os>` with all assets.
 
 ## License
 
-Source code: see [LICENSE](LICENSE). Icons from [Lucide](https://lucide.dev), ISC license (`assets/icons/LICENSE-lucide.txt`).
+GPL-3.0-or-later, like the original project. Bundled assets: Inter and JetBrains Mono fonts (SIL Open Font License 1.1), Lucide icons (ISC).

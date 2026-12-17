@@ -1,0 +1,21 @@
+# Maintainer: Arch Client <noreply@github.com>
+# Wraps already-built binaries (used by CI). Expects arch-client and arch-browser next to this file.
+pkgname=arch-client-launcher-bin
+pkgver=${ARCH_CLIENT_VERSION:?set ARCH_CLIENT_VERSION}
+pkgrel=1
+pkgdesc="Arch Client - Minecraft launcher with a built-in browser (prebuilt binaries)"
+arch=('x86_64')
+url="https://github.com/archclientdev/Arch-client-launcher"
+license=('GPL3')
+depends=('gtk3' 'webkit2gtk-4.1' 'libxkbcommon' 'mesa')
+optdepends=('gamemode: gamemoderun support' 'mangohud: FPS overlay')
+provides=('arch-client-launcher')
+conflicts=('arch-client-launcher')
+options=('!strip')
+package() {
+  install -Dm755 "$startdir/arch-client"  "$pkgdir/usr/bin/arch-client"
+  install -Dm755 "$startdir/arch-browser" "$pkgdir/usr/bin/arch-browser"
+  install -Dm644 "$startdir/icon-256.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/arch-client.png"
+  install -Dm644 "$startdir/arch-client.desktop" "$pkgdir/usr/share/applications/arch-client.desktop"
+  install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

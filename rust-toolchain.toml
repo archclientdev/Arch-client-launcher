@@ -1,0 +1,5 @@
+# 1.77.2 is the last Rust release that still supports Windows 7 / 8 / 8.1 (Rust 1.78+ requires Windows 10).
+# The code also builds with newer Rust if you only target Windows 10+, Linux and macOS.
+[toolchain]
+channel = "1.77.2"
+profile = "minimal"

@@ -1,0 +1,100 @@
+name: Linux release
+
+# Pushing to the `linux` branch builds every Linux package and publishes the release `v<version>-linux`.
+on:
+  push:
+    branches: [linux]
+    paths-ignore: ['**/*.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-linux
+  cancel-in-progress: true
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build ${{ matrix.arch }}
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64,  runner: ubuntu-22.04 }
+          - { arch: aarch64, runner: ubuntu-22.04-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev rpm
+      - uses: dtolnay/rust-toolchain@1.77.2
+      - uses: Swatinem/rust-cache@v2
+        with: { key: "${{ matrix.arch }}" }
+      - name: Build
+        run: cargo build --release --locked -p arch-client -p arch-browser
+      - name: Self-test
+        run: ./target/release/arch-client --selftest
+      - name: Package (tar.gz, deb, rpm, AppImage)
+        run: |
+          VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          ./packaging/linux/package.sh "$VERSION" "${{ matrix.arch }}" target/release dist
+      - name: Keep binaries for the Arch package job
+        run: mkdir -p bins && cp target/release/arch-client target/release/arch-browser bins/
+      - uses: actions/upload-artifact@v4
+        with: { name: "linux-${{ matrix.arch }}", path: dist/*, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        with: { name: "bins-${{ matrix.arch }}", path: bins/*, if-no-files-found: error }
+
+  arch-package:
+    name: Build pacman package
+    needs: build
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Tooling
+        run: pacman -Syu --noconfirm base-devel git
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: bins-x86_64, path: pkg }
+      - name: makepkg
+        run: |
+          VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          cp packaging/linux/PKGBUILD.bin pkg/PKGBUILD
+          cp assets/img/icon-256.png pkg/icon-256.png
+          cp packaging/linux/arch-client.desktop LICENSE pkg/
+          useradd -m builder && chown -R builder pkg
+          cd pkg && su builder -c "ARCH_CLIENT_VERSION=$VERSION makepkg --nodeps --noconfirm"
+          mkdir -p ../dist && cp *.pkg.tar.zst "../dist/ArchClient-$VERSION-x86_64.pkg.tar.zst"
+      - uses: actions/upload-artifact@v4
+        with: { name: linux-arch-package, path: dist/*, if-no-files-found: error }
+
+  release:
+    name: Publish release
+    needs: [build, arch-package]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: assets, pattern: "linux-*", merge-multiple: true }
+      - name: Source archive, checksums and notes
+        run: |
+          VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          git archive --format=zip --prefix="ArchClient-source-v$VERSION/" -o "assets/ArchClient-source-v$VERSION.zip" HEAD
+          (cd assets && sha256sum * | grep -v SHA256SUMS > SHA256SUMS-linux.txt)
+          sed "s/{{VERSION}}/$VERSION/g" .github/release-notes/linux.md > notes.md
+          ls -la assets
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}-linux
+          name: Arch Client Launcher v${{ env.VERSION }} for Linux
+          body_path: notes.md
+          target_commitish: ${{ github.sha }}
+          files: assets/*
+          fail_on_unmatched_files: true
+          generate_release_notes: false

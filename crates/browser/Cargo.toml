@@ -1,0 +1,18 @@
+[package]
+name = "arch-browser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Arch Client — built-in web browser (tabs, bookmarks, history, downloads, privacy tools)"
+
+[dependencies]
+archcore = { path = "../core" }
+png = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wry = { version = "0.37", features = ["devtools"] }
+tao = "0.26"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"

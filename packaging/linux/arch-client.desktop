@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Arch Client
+Comment=Minecraft launcher
+Exec=arch-client %U
+Icon=arch-client
+Terminal=false
+Categories=Game;
+StartupWMClass=arch-client

@@ -1,0 +1,23 @@
+# Maintainer: Arch Client <noreply@github.com>
+# Builds the package from the source tree that contains this file:  cd packaging/linux && makepkg -si
+pkgname=arch-client-launcher
+pkgver=2.0.0
+pkgrel=1
+pkgdesc="Arch Client - Minecraft launcher with a built-in browser"
+arch=('x86_64' 'aarch64')
+url="https://github.com/archclientdev/Arch-client-launcher"
+license=('GPL3')
+depends=('gtk3' 'webkit2gtk-4.1' 'libxkbcommon' 'mesa')
+makedepends=('cargo' 'pkgconf')
+optdepends=('gamemode: gamemoderun support' 'mangohud: FPS overlay')
+options=('!lto')
+build()  { cd "$startdir/../.."; cargo build --release --locked -p arch-client -p arch-browser; }
+check()  { cd "$startdir/../.."; ./target/release/arch-client --selftest; }
+package() {
+  cd "$startdir/../.."
+  install -Dm755 target/release/arch-client  "$pkgdir/usr/bin/arch-client"
+  install -Dm755 target/release/arch-browser "$pkgdir/usr/bin/arch-browser"
+  install -Dm644 assets/img/icon-256.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/arch-client.png"
+  install -Dm644 packaging/linux/arch-client.desktop "$pkgdir/usr/share/applications/arch-client.desktop"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

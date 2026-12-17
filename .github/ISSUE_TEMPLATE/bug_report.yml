@@ -1,0 +1,27 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened?, description: What did you do, what did you expect and what happened instead? }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Launcher version, placeholder: "2.0.0 (see Settings or run arch-client --version)" }
+    validations: { required: true }
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [Windows 11, Windows 10, Windows 8.1, Windows 7, macOS (Apple Silicon), macOS (Intel), Linux (Arch/CachyOS), Linux (Debian/Ubuntu/Mint), Linux (Fedora/RHEL), Linux (other)]
+    validations: { required: true }
+  - type: input
+    id: mc
+    attributes: { label: Minecraft version and loader, placeholder: "1.21.1 Fabric" }
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Console page → "Error logs" folder. Tokens are masked automatically, but check before posting.
+      render: text
