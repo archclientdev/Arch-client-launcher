@@ -23,7 +23,7 @@ jobs:
     needs: test
     runs-on: macos-14
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.77.2
         with: { targets: "x86_64-apple-darwin,aarch64-apple-darwin" }
       - uses: Swatinem/rust-cache@v2
@@ -42,7 +42,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with: { path: assets, name: macos }
       - name: Source archive, checksums and notes
