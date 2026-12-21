@@ -9,6 +9,12 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Debug, Default)]
 pub struct Hit { pub slug: String, pub project_id: String, pub title: String, pub description: String, pub author: String, pub downloads: u64, pub icon_url: String, pub ptype: String }
 
+impl Hit {
+    /// The image to show in lists: the project icon, or the featured gallery picture when the project has no icon
+    /// (common for shaders and resource packs).
+    pub fn image(&self) -> &str { &self.icon_url }
+}
+
 /// (Modrinth project type, target folder)
 pub fn folder_for(ptype: &str) -> &'static str {
     match ptype { "resourcepack" => "resourcepacks", "shader" => "shaderpacks", "datapack" => "datapacks", _ => "mods" }
@@ -24,7 +30,7 @@ pub fn search(query: &str, ptype: &str, mc: &str, loaders: &[&str], offset: u32,
     let v = get(&q)?;
     let hits = v.get("hits").and_then(|h| h.as_array()).map(|a| a.iter().map(|h| {
         let s = |k: &str| h.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
-        Hit { slug: s("slug"), project_id: s("project_id"), title: s("title"), description: s("description"), author: s("author"), icon_url: s("icon_url"), ptype: s("project_type"), downloads: h.get("downloads").and_then(|d| d.as_u64()).unwrap_or(0) }
+        Hit { slug: s("slug"), project_id: s("project_id"), title: s("title"), description: s("description"), author: s("author"), icon_url: if s("icon_url").is_empty() { s("featured_gallery") } else { s("icon_url") }, ptype: s("project_type"), downloads: h.get("downloads").and_then(|d| d.as_u64()).unwrap_or(0) }
     }).collect()).unwrap_or_default();
     Ok((hits, v.get("total_hits").and_then(|t| t.as_u64()).unwrap_or(0)))
 }

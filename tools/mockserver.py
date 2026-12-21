@@ -121,7 +121,19 @@ def mver(pid, fname, data, deps=()):
             "files": [{"primary": True, "filename": fname, "url": f"{BASE}/dl/{fname}", "hashes": {"sha512": sha512(data), "sha1": sha1(data)}}]}
 put("/modrinth/project/sodium/version", [mver("sodium", "sodium-1.jar", sodium, ["fabric-api"])])
 put("/modrinth/project/fabric-api/version", [mver("fabric-api", "fabric-api.jar", fabapi)])
-put("/modrinth/search", {"total_hits": 1, "hits": [{"slug": "sodium", "project_id": "sodium", "title": "Sodium", "description": "Render engine", "author": "jelly", "downloads": 123456, "icon_url": "", "project_type": "mod"}]})
+# Thumbnails in several formats (PNG, JPEG, WebP, GIF, a large PNG) to test the icon pipeline.
+import os as _os
+_IMG = _os.environ.get("MOCK_IMG_DIR", "")
+_names = ["a.png", "b.jpg", "c.webp", "d.png", "e.webp", "f.gif"]
+if _IMG and _os.path.isdir(_IMG):
+    for _n in _names:
+        _p = _os.path.join(_IMG, _n)
+        if _os.path.isfile(_p): put("/img/" + _n, open(_p, "rb").read(), "image/" + _n.rsplit(".", 1)[1])
+def _hit(i, slug, title, icon):
+    return {"slug": slug, "project_id": slug, "title": title, "description": "Mock project number %d" % i, "author": "tester", "downloads": 1000 * (i + 1), "icon_url": icon, "project_type": "mod"}
+_hits = [_hit(i, "p%d" % i, "Project %d (%s)" % (i, _names[i % 6].split(".")[1]), (BASE + "/img/" + _names[i % 6]) if _IMG else "") for i in range(18)]
+_hits[0]["slug"] = "sodium"; _hits[0]["project_id"] = "sodium"; _hits[0]["title"] = "Sodium"
+put("/modrinth/search", {"total_hits": 18, "hits": _hits})
 modjar = put("/dl/packmod.jar", make_zip({"p.class": "x"}))
 def mrpack(name, path):
     idx = {"formatVersion": 1, "game": "minecraft", "name": name, "versionId": "1.0", "dependencies": {"minecraft": "1.21.1", "fabric-loader": "0.16.5"},

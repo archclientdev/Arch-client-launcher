@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.0.1
+
+### Fixed
+- **Mod, shader, resource pack and modpack thumbnails**: WebP and GIF icons (very common on Modrinth) were never decoded, so many projects showed no image and the list looked like it flickered between runs. All four formats are now supported, large images are downscaled, thumbnails are cached on disk, failed downloads are retried, and projects without an icon fall back to their featured gallery picture.
+- **Layout overflow**: text fields added their inner margin on top of the width they were given, which widened the whole page, pushed buttons off the right edge and made rows creep sideways. Fixed on every page; the Home page is now responsive and the layout was checked at 820x600, 940x700 and 1400x900.
+- Lists no longer draw scrolled text over the header (the clip rectangle was replaced instead of intersected).
+- Minecraft 1.17.x asks for Java 16, which no longer exists on Adoptium; Java 17 is used instead.
+- Icons and thumbnails with soft edges are premultiplied in gamma space, so edges are no longer too bright.
+
+### Improved
+- New motion system: eased animations that continue smoothly when interrupted, pages slide and fade in, list rows appear one after another, cards lift on hover, buttons react to presses, sliders and selectors have spring-like feedback, toasts overshoot slightly.
+- Thumbnails show a pulsing skeleton while loading and fade in.
+- Glass cards with depth (soft shadow, top highlight), slim custom sliders, equal-height cards on Home, version and account selectors side by side.
+
 ## 2.0.0
 
 Complete rewrite in Rust.

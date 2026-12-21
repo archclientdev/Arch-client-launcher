@@ -132,7 +132,9 @@ fn lib_key(l: &Value) -> Option<String> {
 }
 
 pub fn required_java_major(ver: &Value) -> Option<u32> {
-    ver.get("javaVersion")?.get("majorVersion")?.as_u64().map(|v| v as u32)
+    let m = ver.get("javaVersion")?.get("majorVersion")?.as_u64()? as u32;
+    // Mojang asks for Java 16 for Minecraft 1.17.x, but Adoptium has no Java 16 builds any more: 17 is a drop-in replacement.
+    Some(if m == 16 { 17 } else { m })
 }
 
 // ---------------------------------------------------------------- libraries
@@ -459,4 +461,17 @@ pub fn build_launch(p: &LaunchParams) -> Res<LaunchCmd> {
     args.push(main.clone());
     args.extend(game);
     Ok(LaunchCmd { args, main_class: main, natives })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn java_16_maps_to_17() {
+        // Minecraft 1.17.x asks for Java 16, which Adoptium no longer ships
+        assert_eq!(required_java_major(&json!({"javaVersion": {"majorVersion": 16}})), Some(17));
+        assert_eq!(required_java_major(&json!({"javaVersion": {"majorVersion": 21}})), Some(21));
+        assert_eq!(required_java_major(&json!({})), None);
+    }
 }

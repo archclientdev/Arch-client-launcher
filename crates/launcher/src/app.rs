@@ -1,4 +1,5 @@
 //! Application state, the UI loop, background jobs (install/launch) and the window frame.
+use crate::anim;
 use crate::theme::*;
 use crate::widgets::*;
 use archcore::config::{Config, Instance};
@@ -22,6 +23,9 @@ pub enum JavaUi { Unchecked, Checking, Ok(u32), Missing(u32), Old(u32, u32), Ins
 #[derive(Clone, Default)]
 pub struct SysInfo { pub gpu: String, pub session: String, pub cores: usize, pub governor: String, pub os: String, pub arch: String, pub total_mb: u64, pub avail_mb: u64 }
 
+/// State of a thumbnail request. Times are egui seconds.
+pub enum ThumbState { Loading, Ready(TextureHandle, f64), Failed(f64) }
+
 pub struct Toast { pub text: String, pub level: Level, pub born: f64 }
 
 pub struct Game { pub child: std::process::Child, pub name: String, pub acc: String, pub log: PathBuf, pub pos: u64, pub restore: Option<String>, pub started: Instant }
@@ -44,7 +48,7 @@ pub struct App {
     pub installed: Option<String>, pub java: JavaUi, pub sys: SysInfo,
     pub busy: Option<String>, pub progress: Option<(u64, u64)>, pub cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>, pub status: Kind,
     pub games: Vec<Game>, pub console: VecDeque<(Level, String)>, pub toasts: Vec<Toast>,
-    pub logo: Option<(TextureHandle, [f32; 2])>, pub thumbs: HashMap<String, Option<TextureHandle>>, pub thumb_pending: std::collections::HashSet<String>,
+    pub logo: Option<(TextureHandle, [f32; 2])>, pub thumbs: HashMap<String, ThumbState>, pub thumb_tx: Sender<String>, pub page_dir: i32,
     pub sound: archcore::sound::Sound, pub translucent: bool, pub pack_dir_hint: Option<PathBuf>,
     pub files: crate::pages::files::FilesState, pub mods: crate::pages::mods::ModsState, pub optimize: crate::pages::optimize::OptState,
     pub browser: crate::pages::browser::BrowserState, pub settings: crate::pages::settings::SettingsState, pub confirm: Option<Confirm>,
@@ -63,12 +67,13 @@ impl App {
         let sound = archcore::sound::Sound::new(cfg.sound, cfg.sound_volume);
         init_sound(sound.clone());
         let (tx, rx) = channel();
+        let thumb_tx = crate::thumbs::start(tx.clone(), cc.egui_ctx.clone());
         let logo = crate::icons::load_png(&cc.egui_ctx, "logo", include_bytes!("../../../assets/img/logo.png"));
         let mut app = App {
             cfg, lang, page: Page::Home, prev_page: Page::Home, page_t: -10.0, tx, rx, egui: cc.egui_ctx.clone(),
             versions: vec![], versions_key: String::new(), versions_loading: false, installed: None, java: JavaUi::Unchecked, sys: SysInfo::default(),
             busy: None, progress: None, cancel: None, status: Kind::Ready, games: vec![], console: VecDeque::new(), toasts: vec![],
-            logo, thumbs: HashMap::new(), thumb_pending: Default::default(), sound, translucent, pack_dir_hint: None,
+            logo, thumbs: HashMap::new(), thumb_tx, page_dir: 0, sound, translucent, pack_dir_hint: None,
             files: Default::default(), mods: Default::default(), optimize: Default::default(), browser: Default::default(), settings: Default::default(),
             confirm: None, last_ram_warn: Instant::now() - Duration::from_secs(60),
         };
@@ -153,7 +158,7 @@ impl App {
     }
 
     pub fn set_page(&mut self, p: Page) {
-        if p != self.page { self.prev_page = self.page; self.page = p; self.page_t = self.egui.input(|i| i.time); }
+        if p != self.page { self.page_dir = if page_index(p) >= page_index(self.page) { 1 } else { -1 }; self.prev_page = self.page; self.page = p; self.page_t = self.egui.input(|i| i.time); anim::reset_enter(&self.egui); }
         if p == Page::Files { self.reload_files(); }
         if p == Page::Mods { self.mods.on_open(); if self.mods.hits.is_empty() && !self.mods.loading { self.mods_search(false); } }
         if p == Page::Browser { self.browser.reload(); }
@@ -247,9 +252,9 @@ impl App {
                 }
                 Msg::AccountExpired(id) => { let mut nm = String::new(); if let Some(a) = self.cfg.account_mut(&id) { a.expired = true; nm = a.name.clone(); } if !nm.is_empty() { let m = self.tf("acc_expired", &[("name", &nm)]); self.save_cfg(); self.toast(m, Level::Warn); } }
                 Msg::Thumb(url, img) => {
-                    self.thumb_pending.remove(&url);
-                    let tex = img.map(|i| self.egui.load_texture(format!("thumb-{url}"), i, egui::TextureOptions::LINEAR));
-                    self.thumbs.insert(url, tex);
+                    let now = self.egui.input(|i| i.time);
+                    let st = match img { Some(i) => ThumbState::Ready(self.egui.load_texture(format!("thumb-{url}"), i, egui::TextureOptions::LINEAR), now), None => ThumbState::Failed(now) };
+                    self.thumbs.insert(url, st);
                 }
                 Msg::ModsResult { gen, offset, res } => self.mods.on_result(gen, offset, res),
                 Msg::LoginUrl(u) => { self.settings.login_url = Some(u.clone()); platform::open_url(&u); }
@@ -288,17 +293,20 @@ impl App {
         if !self.games.is_empty() { self.egui.request_repaint_after(Duration::from_millis(400)); }
     }
 
-    pub fn thumb(&mut self, url: &str) -> Option<egui::TextureId> {
-        if url.is_empty() { return None; }
-        if let Some(t) = self.thumbs.get(url) { return t.as_ref().map(|t| t.id()); }
-        if self.thumb_pending.len() < 6 && self.thumb_pending.insert(url.to_string()) {
-            let (tx, e, u) = (self.tx.clone(), self.egui.clone(), url.to_string());
-            std::thread::spawn(move || {
-                let img = archcore::net::get_bytes(&u, 1_500_000).ok().and_then(|b| crate::icons::decode_thumb(&b));
-                let _ = tx.send(Msg::Thumb(u, img)); e.request_repaint();
-            });
+    /// Returns what to draw for a thumbnail and queues the download the first time it is seen.
+    /// Failed downloads are retried after 45 seconds so a flaky connection does not leave permanent gaps.
+    pub fn thumb(&mut self, url: &str) -> ThumbView {
+        if url.is_empty() { return ThumbView::Missing; }
+        let now = self.egui.input(|i| i.time);
+        match self.thumbs.get(url) {
+            Some(ThumbState::Ready(t, since)) => return ThumbView::Ready(t.id(), anim::out_cubic((((now - since) / 0.3) as f32).clamp(0.0, 1.0))),
+            Some(ThumbState::Loading) => return ThumbView::Loading,
+            Some(ThumbState::Failed(t)) if now - t < 45.0 => return ThumbView::Missing,
+            _ => {}
         }
-        None
+        self.thumbs.insert(url.to_string(), ThumbState::Loading);
+        let _ = self.thumb_tx.send(url.to_string());
+        ThumbView::Loading
     }
 
     fn on_login_done(&mut self, r: Result<auth::McSession, String>) {
@@ -332,6 +340,8 @@ impl App {
         }
     }
 }
+
+fn page_index(p: Page) -> i32 { match p { Page::Home => 0, Page::Files => 1, Page::Mods => 2, Page::Optimize => 3, Page::Browser => 4, Page::Console => 5, Page::Settings => 6 } }
 
 pub const FALLBACK_VERSIONS: &[&str] = &["1.21.11", "1.21.10", "1.21.8", "1.21.5", "1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.19.2", "1.18.2", "1.17.1", "1.16.5", "1.12.2", "1.8.9"];
 
@@ -420,8 +430,7 @@ impl eframe::App for App {
             let body = Rect::from_min_max(pos2(full.left() + sidebar_w, head.bottom()), full.max).shrink2(vec2(26.0, 0.0));
             ui.allocate_ui_at_rect(side, |ui| self.sidebar(ui));
             ui.allocate_ui_at_rect(head, |ui| self.header(ui, maximized));
-            let mut bui = ui.child_ui(body, egui::Layout::top_down(egui::Align::Min));
-            self.body(&mut bui);
+            self.page_area(ctx, body);
         });
 
         self.paint_toasts(ctx);
@@ -547,13 +556,23 @@ impl App {
         }
     }
 
+    /// Hosts the current page in an Area so it can slide and fade in when the page changes.
+    fn page_area(&mut self, ctx: &egui::Context, body: Rect) {
+        let now = ctx.input(|i| i.time);
+        let p = (((now - self.page_t) / 0.36) as f32).clamp(0.0, 1.0);
+        if p < 1.0 { ctx.request_repaint(); }
+        let t = anim::out_quart(p);
+        let dx = (1.0 - t) * 28.0 * self.page_dir as f32;
+        let rect = Rect::from_min_size(body.min + vec2(dx, 0.0), body.size());
+        egui::Area::new(egui::Id::new("page-area")).order(egui::Order::Middle).fixed_pos(rect.min).constrain(false).show(ctx, |ui| {
+            ui.set_clip_rect(body);
+            ui.set_opacity(t.clamp(0.0, 1.0));
+            // an explicit rect (instead of set_max_size) guarantees that the page can never be wider than the body area
+            ui.allocate_ui_at_rect(rect, |ui| self.body(ui));
+        });
+    }
+
     fn body(&mut self, ui: &mut egui::Ui) {
-        let now = ui.input(|i| i.time);
-        let a = (((now - self.page_t) / 0.22) as f32).clamp(0.0, 1.0);
-        let e = 1.0 - (1.0 - a).powi(3);
-        if a < 1.0 { ui.ctx().request_repaint(); }
-        ui.set_opacity(e);
-        ui.add_space(10.0 * (1.0 - e));
         // progress bar while installing/downloading
         if self.busy.is_some() {
             ui.horizontal(|ui| {
@@ -577,7 +596,7 @@ impl App {
         for (i, t) in self.toasts.iter().enumerate().rev() {
             let age = (now - t.born) as f32;
             let k_in = (age / 0.25).clamp(0.0, 1.0); let k_out = ((4.6 - age) / 0.3).clamp(0.0, 1.0);
-            let a = k_in.min(k_out); let e = 1.0 - (1.0 - k_in).powi(3);
+            let a = k_in.min(k_out); let e = anim::out_back(k_in);
             let font = font(13.5, Weight::Medium);
             let galley = ctx.fonts(|f| f.layout(t.text.clone(), font.clone(), TEXT, 520.0));
             let size = vec2(galley.size().x + 52.0, galley.size().y + 24.0);
