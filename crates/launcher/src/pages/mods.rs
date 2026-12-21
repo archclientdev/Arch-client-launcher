@@ -75,41 +75,38 @@ impl App {
         if self.mods.ptype.is_empty() { self.mods.ptype = "mod".into(); if self.mods.hits.is_empty() { self.mods_search(false); } }
         let items: Vec<(&str, String)> = ["mod", "resourcepack", "shader", "modpack"].iter().map(|k| (*k, self.t(&format!("type_{k}")))).collect();
         if let Some(t) = tabs(ui, "modtype", &items, &self.mods.ptype.clone()) { self.mods.ptype = t; self.mods.hits.clear(); self.mods_search(false); }
+        // search row: the button width is measured first so the text field takes exactly the remaining space
+        let btn_label = self.t("btn_search");
+        let btn_w = button_small_width(ui, &btn_label, true);
+        let field_w = (ui.available_width() - btn_w - ui.spacing().item_spacing.x).max(120.0);
+        let hint = self.t("search_ph");
+        let mut go = false;
         ui.horizontal(|ui| {
-            let w = (ui.available_width() - 110.0).max(120.0);
-            let hint = self.t("search_ph");
-            let r = ui.add(egui::TextEdit::singleline(&mut self.mods.query).hint_text(hint).desired_width(w).margin(vec2(12.0, 9.0)).font(font(14.0, Weight::Regular)));
-            let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if enter || button_small(ui, &self.t("btn_search"), Some("search"), true, true).clicked() { self.mods_search(false); }
+            let r = text_field(ui, &mut self.mods.query, &hint, field_w, false);
+            go = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if button_small(ui, &btn_label, Some("search"), true, true).clicked() { go = true; }
         });
+        if go { self.mods_search(false); }
         if self.cfg.loader == "vanilla" && self.mods.ptype == "mod" { label(ui, self.t("mods_vanilla"), 12.5, WARN, Weight::Medium); }
         let status = if self.mods.loading { self.t("mods_searching") } else if let Some(e) = &self.mods.error { self.tf("mods_error", &[("err", &friendly_error(self.lang, e))]) } else if self.mods.hits.is_empty() { self.tf("mods_empty", &[("ver", &self.cfg.mc_version)]) } else { self.tf("mods_found", &[("n", &self.mods.total.to_string()), ("ver", &self.cfg.mc_version)]) };
         muted(ui, status);
+        let placeholder = match self.mods.ptype.as_str() { "resourcepack" => "layers", "shader" => "zap", "modpack" => "boxes", _ => "puzzle" };
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            ui.set_width(ui.available_width());
             if self.mods.ptype == "modpack" { self.installed_packs(ui); }
             let hits = self.mods.hits.clone();
             let mut act: Option<Hit> = None;
-            for h in &hits {
-                card(ui, 14.0, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
-                        let (rect, _) = ui.allocate_exact_size(vec2(52.0, 52.0), Sense::hover());
-                        ui.painter().rect_filled(rect, Rounding::same(12.0), white(0.06));
-                        match self.thumb(&h.icon_url) { Some(id) => { ui.painter().image(id, rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), eframe::egui::Color32::WHITE); } None => { ico(ui, "package", rect.center(), 22.0, FAINT); } }
-                        ui.vertical(|ui| {
-                            ui.set_max_width((ui.available_width() - 150.0).max(120.0));
-                            ui.spacing_mut().item_spacing.y = 3.0;
-                            label(ui, &h.title, 14.5, TEXT, Weight::Semi);
-                            muted(ui, format!("{} · {}", h.author, self.tf("downloads_n", &[("n", &fmt_num(h.downloads))])));
-                            ui.add(egui::Label::new(egui::RichText::new(&h.description).font(font(12.5, Weight::Regular)).color(MUTED)).truncate(true).selectable(false));
-                        });
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let lbl = if self.mods.ptype == "modpack" { self.t("btn_install") } else { self.t("btn_download") };
-                            if button_small(ui, &lbl, Some("download"), true, self.busy.is_none()).clicked() { act = Some(h.clone()); }
-                            if icon_button(ui, "square-arrow-out-up-right", 15.0, &self.t("btn_open_page")).clicked() { platform::open_url(&format!("https://modrinth.com/{}/{}", h.ptype, h.slug)); }
-                        });
-                    });
-                });
+            let busy = self.busy.is_some();
+            let (dl_label, web_tip) = (if self.mods.ptype == "modpack" { self.t("btn_install") } else { self.t("btn_download") }, self.t("btn_open_page"));
+            for (i, h) in hits.iter().enumerate() {
+                let thumb = self.thumb(h.image());
+                let meta = format!("{} · {}", h.author, self.tf("downloads_n", &[("n", &fmt_num(h.downloads))]));
+                let btns = [RowBtn { label: "", icon: "square-arrow-out-up-right", accent: false, enabled: true, tip: &web_tip }, RowBtn { label: &dl_label, icon: "download", accent: true, enabled: !busy, tip: "" }];
+                match list_row(ui, i, thumb, placeholder, &h.title, &meta, &h.description, &btns) {
+                    Some(0) => platform::open_url(&format!("https://modrinth.com/{}/{}", h.ptype, h.slug)),
+                    Some(1) => act = Some(h.clone()),
+                    _ => {}
+                }
             }
             if let Some(h) = act { self.mod_install(h); }
             if !self.mods.loading && (self.mods.hits.len() as u64) < self.mods.total && !self.mods.hits.is_empty() && button_secondary(ui, &self.t("btn_load_more"), None, true).clicked() { self.mods_search(true); }
@@ -124,19 +121,17 @@ impl App {
         });
         if self.cfg.instances.is_empty() { muted(ui, self.t("pack_none")); }
         let list = self.cfg.instances.clone();
-        for i in list {
-            card(ui, 14.0, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    ico_space(ui, "boxes");
-                    ui.vertical(|ui| { label(ui, &i.name, 14.5, TEXT, Weight::Semi); muted(ui, self.tf("pack_loader", &[("loader", loaders::label(&i.loader)), ("ver", &i.mc_version)])); });
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if icon_button(ui, "trash-2", 15.0, &self.t("btn_delete")).clicked() { self.confirm = Some(Confirm::DeleteInstance(i.id.clone())); }
-                        if icon_button(ui, "folder-open", 15.0, &self.t("btn_open_dir")).clicked() { platform::open_path(std::path::Path::new(&i.dir)); }
-                        if button_small(ui, &self.t("btn_play"), Some("play"), true, self.busy.is_none()).clicked() { self.play_instance(i.clone()); }
-                    });
-                });
-            });
+        let busy = self.busy.is_some();
+        let (play, open, del) = (self.t("btn_play"), self.t("btn_open_dir"), self.t("btn_delete"));
+        for (n, i) in list.iter().enumerate() {
+            let meta = self.tf("pack_loader", &[("loader", loaders::label(&i.loader)), ("ver", &i.mc_version)]);
+            let btns = [RowBtn { label: "", icon: "trash-2", accent: false, enabled: true, tip: &del }, RowBtn { label: "", icon: "folder-open", accent: false, enabled: true, tip: &open }, RowBtn { label: &play, icon: "play", accent: true, enabled: !busy, tip: "" }];
+            match list_row(ui, 1000 + n, ThumbView::Missing, "boxes", &i.name, &meta, "", &btns) {
+                Some(0) => self.confirm = Some(Confirm::DeleteInstance(i.id.clone())),
+                Some(1) => platform::open_path(std::path::Path::new(&i.dir)),
+                Some(2) => self.play_instance(i.clone()),
+                _ => {}
+            }
         }
         ui.add_space(10.0);
     }
@@ -144,7 +139,6 @@ impl App {
     pub fn _unused_mods(&self) { let _ = (java::required_major("1"), Level::Info); }
 }
 
-fn ico_space(ui: &mut Ui, name: &str) { let (rect, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover()); ui.painter().rect_filled(rect, Rounding::same(10.0), white(0.06)); ico(ui, name, rect.center(), 20.0, MUTED); }
 
 fn fmt_num(n: u64) -> String { if n >= 1_000_000 { format!("{:.1}M", n as f64 / 1e6) } else if n >= 1000 { format!("{:.1}K", n as f64 / 1e3) } else { n.to_string() } }
 

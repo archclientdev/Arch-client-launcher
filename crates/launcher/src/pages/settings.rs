@@ -71,9 +71,10 @@ impl App {
                 ui.set_width(ui.available_width());
                 section_title(ui, &self.t("set_java")); ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    let w = (ui.available_width() - 250.0).max(120.0);
+                    let (b1, b2) = (self.t("btn_browse"), self.t("btn_install_java"));
+                    let w = (ui.available_width() - button_small_width(ui, &b1, true) - button_small_width(ui, &b2, true) - 2.0 * ui.spacing().item_spacing.x).max(120.0);
                     let hint = self.t("set_java_path");
-                    let r = ui.add(egui::TextEdit::singleline(&mut self.cfg.java_path).hint_text(hint).desired_width(w).margin(vec2(12.0, 9.0)));
+                    let r = text_field(ui, &mut self.cfg.java_path, &hint, w, false);
                     if r.lost_focus() { self.save_cfg(); self.check_java(); }
                     if button_small(ui, &self.t("btn_browse"), Some("folder-open"), false, true).clicked() {
                         if let Some(f) = platform::pick_files(&self.t("set_java_path")).into_iter().next() { self.cfg.java_path = f; self.save_cfg(); self.check_java(); }
@@ -86,8 +87,7 @@ impl App {
                 let max = (((total * 3 / 4) / 256) * 256).clamp(1024, 65536) as u32;
                 let mut ram = self.cfg.ram_mb.clamp(512, max);
                 ui.horizontal(|ui| {
-                    ui.spacing_mut().slider_width = 320.0;
-                    let r = ui.add(egui::Slider::new(&mut ram, 1024..=max).step_by(256.0).show_value(false));
+                    let r = slider_u32(ui, &mut ram, 1024, max, 256, 320.0);
                     label(ui, format!("{:.1} GB", ram as f32 / 1024.0), 14.0, TEXT, Weight::Semi);
                     if r.changed() { self.cfg.ram_mb = ram; }
                     if r.drag_stopped() { self.save_cfg(); }
@@ -119,7 +119,7 @@ impl App {
                 label(ui, self.t("acc_add_offline"), 13.0, MUTED, Weight::Medium);
                 ui.horizontal(|ui| {
                     let hint = self.t("acc_name_ph");
-                    ui.add(egui::TextEdit::singleline(&mut self.settings.offline_name).hint_text(hint).desired_width(220.0).margin(vec2(12.0, 9.0)));
+                    text_field(ui, &mut self.settings.offline_name, &hint, 220.0, false);
                     if button_small(ui, &self.t("btn_add"), Some("plus"), true, true).clicked() {
                         let n = self.settings.offline_name.trim().to_string();
                         if auth::is_valid_username(&n) {
@@ -132,7 +132,7 @@ impl App {
                 ui.add_space(6.0);
                 label(ui, self.t("client_id"), 13.0, MUTED, Weight::Medium);
                 ui.horizontal(|ui| {
-                    let r = ui.add(egui::TextEdit::singleline(&mut self.cfg.azure_client_id).hint_text("xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx").desired_width(340.0).margin(vec2(12.0, 9.0)).font(mono(13.0)));
+                    let r = text_field(ui, &mut self.cfg.azure_client_id, "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx", 340.0, true);
                     if r.lost_focus() { self.save_cfg(); }
                     if self.settings.logging_in {
                         label(ui, self.t("login_wait"), 12.5, WARN, Weight::Medium);
@@ -150,10 +150,10 @@ impl App {
                 row(ui, &self.t("set_sound"), "", |ui| { if toggle(ui, &mut s).changed() { self.cfg.sound = s; sound_set(s, self.cfg.sound_volume); self.save_cfg(); } });
                 thin_sep(ui);
                 let mut vol = self.cfg.sound_volume;
-                row(ui, &self.t("set_volume"), "", |ui| { let r = ui.add(egui::Slider::new(&mut vol, 0..=100).show_value(true)); if r.changed() { self.cfg.sound_volume = vol; sound_set(self.cfg.sound, vol); } if r.drag_stopped() { self.save_cfg(); snd("click"); } });
+                row(ui, &self.t("set_volume"), "", |ui| { label(ui, format!("{vol}%"), 13.0, MUTED, Weight::Medium); let r = slider_u32(ui, &mut vol, 0, 100, 1, 200.0); if r.changed() { self.cfg.sound_volume = vol; sound_set(self.cfg.sound, vol); } if r.drag_stopped() { self.save_cfg(); snd("click"); } });
                 thin_sep(ui);
                 let mut g = self.cfg.glass_opacity;
-                row(ui, &self.t("set_glass"), &if self.translucent { String::new() } else { self.t("set_restart_hint") }, |ui| { let r = ui.add(egui::Slider::new(&mut g, 55..=100).suffix("%")); if r.changed() { self.cfg.glass_opacity = g; } if r.drag_stopped() { self.save_cfg(); } });
+                row(ui, &self.t("set_glass"), &if self.translucent { String::new() } else { self.t("set_restart_hint") }, |ui| { label(ui, format!("{g}%"), 13.0, MUTED, Weight::Medium); let r = slider_u32(ui, &mut g, 55, 100, 1, 200.0); if r.changed() { self.cfg.glass_opacity = g; } if r.drag_stopped() { self.save_cfg(); } });
                 thin_sep(ui);
                 let mut b = self.cfg.bg_anim;
                 row(ui, &self.t("set_bg_anim"), "", |ui| { if toggle(ui, &mut b).changed() { self.cfg.bg_anim = b; self.save_cfg(); } });

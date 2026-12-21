@@ -10,7 +10,12 @@ impl App {
             let avail = ui.available_width();
             card(ui, 24.0, |ui| {
                 ui.set_min_width(avail - 50.0);
-                let col_w = (avail - 50.0) * 0.6;
+                let inner_w = avail - 50.0;
+                // Responsive hero: the logo is dropped on narrow windows so the controls on the left never overflow.
+                let logo_h = 200.0;
+                let logo_w = self.logo.as_ref().map(|(_, s)| logo_h * s[0] / s[1]).unwrap_or(0.0);
+                let show_logo = logo_w > 0.0 && inner_w > 740.0;
+                let col_w = if show_logo { (inner_w - logo_w - 24.0).clamp(450.0, inner_w * 0.64) } else { inner_w };
                 ui.horizontal_top(|ui| {
                     ui.vertical(|ui| {
                         ui.set_width(col_w);
@@ -19,23 +24,31 @@ impl App {
                         let sub = if self.installed.is_some() { self.tf("hero_installed", &[("loader", self.loader_label())]) } else { self.tf("hero_missing", &[("loader", self.loader_label())]) };
                         label(ui, sub, 13.5, MUTED, Weight::Regular);
                         ui.add_space(8.0);
-                        super::field_label(ui, &self.t("ver_label"));
-                        let items: Vec<(String, String)> = { let mut v = self.versions.clone(); if !v.contains(&self.cfg.mc_version) { v.insert(0, self.cfg.mc_version.clone()); } v.into_iter().map(|s| (s.clone(), s)).collect() };
-                        if let Some(v) = super::combo(ui, "ver", 190.0, &self.cfg.mc_version.clone(), &items, &self.cfg.mc_version.clone()) {
-                            self.cfg.mc_version = v; self.save_cfg(); self.refresh_installed(); self.check_java();
-                        }
-                        ui.add_space(4.0);
+                        let acc_w = (col_w - 190.0 - 16.0).clamp(180.0, 300.0);
+                        ui.horizontal_top(|ui| {
+                            ui.spacing_mut().item_spacing.x = 16.0;
+                            ui.vertical(|ui| {
+                                ui.spacing_mut().item_spacing.y = 6.0;
+                                super::field_label(ui, &self.t("ver_label"));
+                                let items: Vec<(String, String)> = { let mut v = self.versions.clone(); if !v.contains(&self.cfg.mc_version) { v.insert(0, self.cfg.mc_version.clone()); } v.into_iter().map(|s| (s.clone(), s)).collect() };
+                                if let Some(v) = super::combo(ui, "ver", 190.0, &self.cfg.mc_version.clone(), &items, &self.cfg.mc_version.clone()) {
+                                    self.cfg.mc_version = v; self.save_cfg(); self.refresh_installed(); self.check_java();
+                                }
+                            });
+                            ui.vertical(|ui| {
+                                ui.spacing_mut().item_spacing.y = 6.0;
+                                super::field_label(ui, &self.t("acc_label"));
+                                let acc_items: Vec<(String, String)> = self.cfg.accounts.iter().map(|a| (a.id.clone(), format!("{} · {}{}", a.name, if a.is_ms() { self.t("acc_ms") } else { self.t("acc_offline") }, if a.expired { "  !" } else { "" }))).collect();
+                                let cur_txt = self.cfg.active().map(|a| format!("{} · {}", a.name, if a.is_ms() { self.t("acc_ms") } else { self.t("acc_offline") })).unwrap_or_default();
+                                if let Some(id) = super::combo(ui, "acc", acc_w, &cur_txt, &acc_items, &self.cfg.active_account.clone()) {
+                                    self.cfg.active_account = id; if let Some(a) = self.cfg.active() { self.cfg.username = a.name.clone(); } self.save_cfg();
+                                }
+                            });
+                        });
                         super::field_label(ui, &self.t("loader_label"));
                         let its: Vec<(&str, &str, &str)> = loaders::LOADERS.iter().map(|l| (l.0, l.1, l.2)).collect();
                         if let Some(l) = segmented(ui, "loader", &its, &self.cfg.loader.clone()) {
                             self.cfg.loader = l; self.save_cfg(); self.versions.clear(); self.refresh_versions(); self.refresh_installed(); self.check_java();
-                        }
-                        ui.add_space(4.0);
-                        super::field_label(ui, &self.t("acc_label"));
-                        let acc_items: Vec<(String, String)> = self.cfg.accounts.iter().map(|a| (a.id.clone(), format!("{} · {}{}", a.name, if a.is_ms() { self.t("acc_ms") } else { self.t("acc_offline") }, if a.expired { "  !" } else { "" }))).collect();
-                        let cur_txt = self.cfg.active().map(|a| format!("{} · {}", a.name, if a.is_ms() { self.t("acc_ms") } else { self.t("acc_offline") })).unwrap_or_default();
-                        if let Some(id) = super::combo(ui, "acc", 290.0, &cur_txt, &acc_items, &self.cfg.active_account.clone()) {
-                            self.cfg.active_account = id; if let Some(a) = self.cfg.active() { self.cfg.username = a.name.clone(); } self.save_cfg();
                         }
                         ui.add_space(10.0);
                         ui.horizontal(|ui| {
@@ -47,11 +60,10 @@ impl App {
                             }
                         });
                     });
-                    if let Some((tex, size)) = &self.logo {
-                        let lh = 200.0; let lw = lh * size[0] / size[1];
-                        let rem = ((avail - 50.0) - col_w - lw - ui.spacing().item_spacing.x).max(0.0);
+                    if let (true, Some((tex, _))) = (show_logo, &self.logo) {
+                        let rem = (inner_w - col_w - logo_w - ui.spacing().item_spacing.x).max(0.0);
                         ui.add_space(rem);
-                        ui.add(egui::Image::new((tex.id(), vec2(lw, lh))));
+                        ui.add(egui::Image::new((tex.id(), vec2(logo_w, logo_h))));
                     }
                 });
             });
@@ -59,12 +71,12 @@ impl App {
             let gap = 14.0;
             let w = (ui.available_width() - gap * 2.0) / 3.0;
             let top_down = egui::Layout::top_down(egui::Align::Min);
-            ui.horizontal_top(|ui| {
-                ui.spacing_mut().item_spacing.x = gap;
-                ui.allocate_ui_with_layout(vec2(w, 150.0), top_down, |ui| self.card_java(ui, w));
-                ui.allocate_ui_with_layout(vec2(w, 150.0), top_down, |ui| self.card_ram(ui, w));
-                ui.allocate_ui_with_layout(vec2(w, 150.0), top_down, |ui| self.card_system(ui, w));
-            });
+            let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 162.0), Sense::hover());
+            let cw = (row.width() - gap * 2.0) / 3.0;
+            let rects: Vec<egui::Rect> = (0..3).map(|i| egui::Rect::from_min_size(pos2(row.left() + i as f32 * (cw + gap), row.top()), vec2(cw, 162.0))).collect();
+            self.card_java(ui, rects[0]);
+            self.card_ram(ui, rects[1]);
+            self.card_system(ui, rects[2]);
             ui.add_space(10.0);
         });
     }
@@ -76,9 +88,10 @@ impl App {
         rect
     }
 
-    fn card_java(&mut self, ui: &mut Ui, w: f32) {
-        card(ui, 18.0, |ui| {
-            ui.set_width(w - 38.0); ui.set_min_height(112.0);
+    fn card_java(&mut self, ui: &mut Ui, rect: egui::Rect) {
+        let w = rect.width();
+        fixed_card(ui, rect, |ui| {
+            ui.set_width(w - 36.0);
             let head = self.card_head(ui, "coffee", &self.t("card_java"));
             let r = egui::Rect::from_min_size(pos2(head.right() - 32.0, head.top() - 4.0), vec2(32.0, 32.0));
             let tip = self.t("btn_refresh");
@@ -97,26 +110,27 @@ impl App {
         });
     }
 
-    fn card_ram(&mut self, ui: &mut Ui, w: f32) {
-        card(ui, 18.0, |ui| {
-            ui.set_width(w - 38.0); ui.set_min_height(112.0);
+    fn card_ram(&mut self, ui: &mut Ui, rect: egui::Rect) {
+        let w = rect.width();
+        fixed_card(ui, rect, |ui| {
+            ui.set_width(w - 36.0);
             self.card_head(ui, "memory-stick", &self.t("card_ram"));
             let total = self.sys.total_mb.max(2048);
             let max = (((total * 3 / 4) / 256) * 256).clamp(1024, 65536) as u32;
             let mut ram = self.cfg.ram_mb.clamp(512, max);
             ui.add_space(4.0);
             label(ui, format!("{:.1} GB", ram as f32 / 1024.0), 20.0, TEXT, Weight::Semi);
-            ui.spacing_mut().slider_width = (w - 60.0).max(80.0);
-            let r = ui.add(egui::Slider::new(&mut ram, 1024..=max).step_by(256.0).show_value(false));
+            let r = slider_u32(ui, &mut ram, 1024, max, 256, w - 38.0);
             if r.changed() { self.cfg.ram_mb = ram; }
             if r.drag_stopped() || (r.changed() && !r.dragged()) { self.save_cfg(); }
             if self.sys.total_mb > 0 { muted(ui, self.tf("ram_of", &[("used", &format!("{:.1}", self.sys.avail_mb as f32 / 1024.0)), ("total", &format!("{:.0}", self.sys.total_mb as f32 / 1024.0))])); }
         });
     }
 
-    fn card_system(&mut self, ui: &mut Ui, w: f32) {
-        card(ui, 18.0, |ui| {
-            ui.set_width(w - 38.0); ui.set_min_height(112.0);
+    fn card_system(&mut self, ui: &mut Ui, rect: egui::Rect) {
+        let w = rect.width();
+        fixed_card(ui, rect, |ui| {
+            ui.set_width(w - 36.0);
             self.card_head(ui, "cpu", &self.t("card_system"));
             ui.add_space(6.0);
             let s = self.sys.clone();

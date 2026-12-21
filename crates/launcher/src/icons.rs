@@ -14,7 +14,7 @@ fn decode(bytes: &[u8]) -> Option<ColorImage> {
     let mut buf = vec![0; r.output_buffer_size()];
     let info = r.next_frame(&mut buf).ok()?;
     if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight { return None; }
-    Some(ColorImage::from_rgba_unmultiplied([info.width as usize, info.height as usize], &buf[..info.buffer_size()]))
+    Some(premul_image(info.width as usize, info.height as usize, &buf[..info.buffer_size()]))
 }
 
 fn texture(ctx: &egui::Context, name: &str, px: f32) -> Option<TextureId> {
@@ -54,38 +54,11 @@ pub fn load_png(ctx: &egui::Context, name: &str, bytes: &[u8]) -> Option<(Textur
         png::ColorType::Grayscale => px.iter().flat_map(|c| [*c, *c, *c, 255]).collect(),
         _ => return None,
     };
-    let img = ColorImage::from_rgba_unmultiplied([info.width as usize, info.height as usize], &rgba);
+    let img = premul_image(info.width as usize, info.height as usize, &rgba);
     Some((ctx.load_texture(name, img, TextureOptions::LINEAR), [info.width as f32, info.height as f32]))
 }
 
-/// Decodes a PNG or JPEG (Modrinth thumbnail) into a ColorImage.
-pub fn decode_thumb(bytes: &[u8]) -> Option<ColorImage> {
-    if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
-        let mut d = png::Decoder::new(bytes);
-        d.set_transformations(png::Transformations::EXPAND);
-        let mut r = d.read_info().ok()?;
-        if (r.info().width as u64) * (r.info().height as u64) > 4_000_000 { return None; }
-        let mut buf = vec![0; r.output_buffer_size()];
-        let info = r.next_frame(&mut buf).ok()?;
-        let px = &buf[..info.buffer_size()];
-        let rgba: Vec<u8> = match info.color_type {
-            png::ColorType::Rgba => px.to_vec(),
-            png::ColorType::Rgb => px.chunks(3).flat_map(|c| [c[0], c[1], c[2], 255]).collect(),
-            png::ColorType::GrayscaleAlpha => px.chunks(2).flat_map(|c| [c[0], c[0], c[0], c[1]]).collect(),
-            png::ColorType::Grayscale => px.iter().flat_map(|c| [*c, *c, *c, 255]).collect(),
-            _ => return None,
-        };
-        Some(ColorImage::from_rgba_unmultiplied([info.width as usize, info.height as usize], &rgba))
-    } else if bytes.starts_with(&[0xFF, 0xD8]) {
-        let mut d = jpeg_decoder::Decoder::new(bytes);
-        let px = d.decode().ok()?;
-        let i = d.info()?;
-        if (i.width as u64) * (i.height as u64) > 4_000_000 { return None; }
-        let rgba: Vec<u8> = match i.pixel_format {
-            jpeg_decoder::PixelFormat::RGB24 => px.chunks(3).flat_map(|c| [c[0], c[1], c[2], 255]).collect(),
-            jpeg_decoder::PixelFormat::L8 => px.iter().flat_map(|c| [*c, *c, *c, 255]).collect(),
-            _ => return None,
-        };
-        Some(ColorImage::from_rgba_unmultiplied([i.width as usize, i.height as usize], &rgba))
-    } else { None }
+/// RGBA8 (straight alpha) to an egui image, premultiplied in gamma space so soft edges are not brightened.
+pub fn premul_image(w: usize, h: usize, rgba: &[u8]) -> ColorImage {
+    ColorImage { size: [w, h], pixels: rgba.chunks_exact(4).map(|p| crate::thumbs::premultiply(p[0], p[1], p[2], p[3])).collect() }
 }

@@ -1,9 +1,11 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 //! Arch Client — a Minecraft launcher written in Rust (egui).
+mod anim;
 mod app;
 mod gen;
 mod icons;
 mod pages;
+mod thumbs;
 mod theme;
 mod widgets;
 

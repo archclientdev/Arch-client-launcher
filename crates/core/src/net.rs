@@ -191,6 +191,9 @@ pub fn download(ctx: &Ctx, url: &str, dest: &Path, want: &Hash, mut on_bytes: im
     Err(format!("{}: {}", url, last))
 }
 
+/// Stable hex key for a URL (used for on-disk caches).
+pub fn url_hash(url: &str) -> String { hex::encode(Sha1::digest(url.as_bytes())) }
+
 pub fn url_encode(s: &str) -> String {
     let mut o = String::with_capacity(s.len() * 3);
     for b in s.bytes() {

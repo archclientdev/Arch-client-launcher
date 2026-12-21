@@ -1,7 +1,7 @@
 # Maintainer: Arch Client <noreply@github.com>
 # Builds the package from the source tree that contains this file:  cd packaging/linux && makepkg -si
 pkgname=arch-client-launcher
-pkgver=2.0.0
+pkgver=2.0.1
 pkgrel=1
 pkgdesc="Arch Client - Minecraft launcher with a built-in browser"
 arch=('x86_64' 'aarch64')
