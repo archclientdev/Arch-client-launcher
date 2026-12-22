@@ -31,4 +31,7 @@ jobs:
           python3 tools/mockserver.py 18765 &
           sleep 1
           . tools/mock-env.sh 18765
-          ARCH_NO_SYSTEM_JAVA=1 cargo run --locked -p archcore --example e2e
+          ARCH_NO_SYSTEM_JAVA=1 cargo run --locked -p archcore --example e2e 2>&1 | tee e2e.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then grep -E "FAIL|panicked" e2e.log | head -10 | while IFS= read -r l; do echo "::error::${l:0:300}"; done; fi
+          exit "$status"

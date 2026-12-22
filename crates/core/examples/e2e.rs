@@ -71,7 +71,7 @@ fn main() {
 
     // --- Modrinth: search, install a mod + required dependency, SHA-512 check
     let (hits, total) = modrinth::search("sodium", "mod", "1.21.1", &["fabric"], 0, 20).unwrap();
-    check(total == 1 && hits[0].title == "Sodium" && hits[0].downloads == 123456, "Modrinth: search");
+    check(total == 18 && hits.len() == 18 && hits[0].title == "Sodium" && hits[0].downloads == 1000, "Modrinth: search");
     let inst = modrinth::Installer { ctx: &ctx, game_dir: gdir.clone(), mc: "1.21.1".into(), loaders: vec!["fabric"] };
     let got = inst.install("sodium", "mod", true).unwrap();
     check(got.contains(&"sodium-1.jar".to_string()) && got.contains(&"fabric-api.jar".to_string()), "Modrinth: installs a mod with its required dependency");
